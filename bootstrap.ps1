@@ -1161,21 +1161,13 @@ if (-not $no_packages )
 {
     echo "Bootstrapping $msys64 ..."
 
-    #
-    # Bootstrap msys64 into psimacs dir: setup pacman
-    #
     & $bash_exe --login -c "mkdir -p /var/cache/pacman/pkg"
-
-    #
-    # Bootstrap msys64 into psimacs dir: pacman update process
-    #
-    & $bash_exe --login -c "pacman -Syuu --noconfirm --needed --noprogressbar && ps -ef | grep 'dirmngr'   | grep -v grep | awk '{print `$2}' | xargs -r kill -9 && ps -ef | grep 'gpg-agent' | grep -v grep | awk '{print `$2}' | xargs -r kill -9"
-    & $bash_exe --login -c "pacman -Syuu --noconfirm --needed --noprogressbar && ps -ef | grep 'gpg-agent' | grep -v grep | awk '{print `$2}' | xargs -r kill -9"
-
-    #
-    # Bootstrap msys64 into psimacs dir: install man pages
-    #
-    & $bash_exe --login -c "pacman --sync --noconfirm --needed man-db"
+    & $bash_exe --login -c "pacman-key --init"
+    & $bash_exe --login -c "pacman-key --populate msys2"
+    & $bash_exe --login -c "pacman -Sy --noconfirm --needed --noprogressbar msys2-keyring"
+    & $bash_exe --login -c "pacman -Syu --noconfirm --needed --noprogressbar"
+    & $bash_exe --login -c "taskkill //F //IM gpg-agent.exe //IM dirmngr.exe 2>/dev/null || true"
+    & $bash_exe --login -c "pacman -Syu --noconfirm --needed --noprogressbar man-db"
 
     #
     # Bootstrap msys64 into psimacs dir: install base development tools
@@ -1184,10 +1176,9 @@ if (-not $no_packages )
     & $bash_exe --login -c "pacman --sync --noconfirm --needed base-devel"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed compression"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed Database"
-    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-wget2"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed dos2unix"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed w3m"
-
+    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-wget2"
 
     #
     # Bootstrap msys64 into psimacs dir: install git
@@ -1253,6 +1244,7 @@ if (-not $no_packages )
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-eza"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-fzf"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-meld3"
+    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-zoxide"
 
     #
     # Node.js and mermaid diagramm support
