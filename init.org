@@ -3534,6 +3534,19 @@ Auto saving is performed by *Psimacs* a lot.
   "The psimacs auto save directory.")
 #+end_src
 
+** Scratch buffer saving
+
+Automatically saving the scratch buffer to a file and restoring it on startup.
+
+#+begin_src emacs-lisp :tangle config/init-constants.el
+;;
+;; Constants used by Psimacs for auto scratch buffer saving
+;;
+(defconst psimacs/config/scratch-save-file
+  (psimacs/file-system/concat-file psimacs/config/auto-save-dir "scratch-buffer-save.log")
+  "The psimacs auto scratch save file.")
+#+end_src
+
 ** Dirvish
 
 The directory [[https://github.com/alexluigit/dirvish][dirvish]] stores its runtime files.
@@ -3956,7 +3969,7 @@ It provides a Unix-like environment, a command-line interface and a software rep
 it easier to install, use, build and port software on Windows.
 
 It is an independent rewrite of MSys, based on modern Cygwin (POSIX compatibility layer) and
-MinGW-w64 with the aim of better interoperability with native Windows software.
+UCRT64 with the aim of better interoperability with native Windows software.
 
 *Psimacs* uses a lot of external programs provided by the [[https://www.msys2.org/][MSYS2]] framework.
 [[https://www.msys2.org/][MSYS2]] is a collection of tools and libraries providing you with an
@@ -3965,7 +3978,7 @@ easy-to-use environment for building, installing and running native Windows soft
 Download the [[https://www.msys2.org/#installation][installer]] for the [[https://www.msys2.org/][MSYS2]] framework and follow the installation instructions. Install into folder
 =c:/utils/msys64= which is the default for *Psimacs*. The installation does not need to be entered in the system path
 environment. *Psimacs* handles a proper executable path internally. After finishing the base installation some packages
-must be installed with the [[https://www.msys2.org/][MSYS2]] package manager /pacman/. For that, open the =MSYS2 MinGW 64-bit= terminal and execute
+must be installed with the [[https://www.msys2.org/][MSYS2]] package manager /pacman/. For that, open the =MSYS2 UCRT 64-bit= terminal and execute
 the following commands:
 
 Remarks:
@@ -3979,54 +3992,106 @@ Remarks:
 #+begin_example
 pacman -Syu
 pacman -Su
-pacman -S git
-pacman -S zip
-pacman -S unzip
-pacman -S winpty
+pacman -S base
 pacman -S base-devel
-pacman -S compression
-pacman -S mingw-w64-x86_64-python
-pacman -S mingw-w64-x86_64-python-distlib
-pacman -S mingw-w64-x86_64-python-setuptools
-pacman -S mingw-w64-x86_64-python-pip
-pacman -S mingw-w64-x86_64-make
-pacman -S mingw-w64-x86_64-toolchain
-pacman -S mingw-w64-x86_64-zlib
-pacman -S mingw-w64-x86_64-libpng
-pacman -S mingw-w64-x86_64-poppler
-pacman -S mingw-w64-x86_64-imagemagick
-pacman -S mingw-w64-x86_64-cmake
-pacman -S mingw-w64-x86_64-qt5
-pacman -S mingw-w64-x86_64-toolchain
-pacman -S mingw-w64-x86_64-ninja
-pacman -S mingw-w64-x86_64-clang
-pacman -S mingw-w64-x86_64-clang-analyzer
-pacman -S mingw-w64-x86_64-clang-tools-extra
-pacman -S mingw-w64-x86_64-compiler-rt
-pacman -S mingw-w64-x86_64-libblocksruntime
-pacman -S mingw-w64-x86_64-openblas
-pacman -S mingw-w64-x86_64-boost
-pacman -S mingw-w64-x86_64-eigen3
-pacman -S mingw-w64-x86_64-zeromq
-pacman -S mingw-w64-x86_64-pkg-config
-pacman -S mingw-w64-x86_64-doxygen
-pacman -S mingw-w64-x86_64-graphviz
-pacman -S mingw-w64-x86_64-glm
-pacman -S mingw-w64-x86_64-hunspell
-pacman -S mingw-w64-x86_64-hunspell-en
-pacman -S mingw-w64-x86_64-aspell
-pacman -S mingw-w64-x86_64-aspell-de
-pacman -S mingw-w64-x86_64-aspell-en
-pacman -S mingw-w64-x86_64-gnutls
-pacman -S mingw-w64-x86_64-tcl
-pacman -S mingw-w64-x86_64-tk
-pacman -S mingw-w64-x86_64-ntldd-git
-pacman -S mingw-w64-clang-x86_64-ntldd-git
-pacman -S mingw-w64-x86_64-hugo
-pacman -S mingw-w64-x86_64-emacs-pdf-tools-server
-pacman -S mingw-w64-x86_64-ripgrep
-pacman -S mingw-w64-x86_64-fd
-pacman -S mingw-w64-x86_64-ffmpeg
+pacman -S db
+pacman -S dos2unix
+pacman -S filesystem
+pacman -S gcc
+pacman -S liblzo2
+pacman -S lzop
+pacman -S man-db
+pacman -S mingw-w64-ucrt-x86_64-7zip
+pacman -S mingw-w64-ucrt-x86_64-antlr4-runtime-cpp
+pacman -S mingw-w64-ucrt-x86_64-asciidoc
+pacman -S mingw-w64-ucrt-x86_64-asciidoctor
+pacman -S mingw-w64-ucrt-x86_64-aspell-de
+pacman -S mingw-w64-ucrt-x86_64-aspell-en
+pacman -S mingw-w64-ucrt-x86_64-astyle
+pacman -S mingw-w64-ucrt-x86_64-bat
+pacman -S mingw-w64-ucrt-x86_64-clang-analyzer
+pacman -S mingw-w64-ucrt-x86_64-clang-tools-extra
+pacman -S mingw-w64-ucrt-x86_64-cmake
+pacman -S mingw-w64-ucrt-x86_64-cmake-docs
+pacman -S mingw-w64-ucrt-x86_64-doxygen
+pacman -S mingw-w64-ucrt-x86_64-dust
+pacman -S mingw-w64-ucrt-x86_64-emacs
+pacman -S mingw-w64-ucrt-x86_64-emacs-pdf-tools-server
+pacman -S mingw-w64-ucrt-x86_64-eza
+pacman -S mingw-w64-ucrt-x86_64-fd
+pacman -S mingw-w64-ucrt-x86_64-ffmpeg
+pacman -S mingw-w64-ucrt-x86_64-fzf
+pacman -S mingw-w64-ucrt-x86_64-gdb
+pacman -S mingw-w64-ucrt-x86_64-ghostscript
+pacman -S mingw-w64-ucrt-x86_64-giflib
+pacman -S mingw-w64-ucrt-x86_64-graphviz
+pacman -S mingw-w64-ucrt-x86_64-graphviz-docs
+pacman -S mingw-w64-ucrt-x86_64-grep
+pacman -S mingw-w64-ucrt-x86_64-hugo
+pacman -S mingw-w64-ucrt-x86_64-hunspell
+pacman -S mingw-w64-ucrt-x86_64-hyphen
+pacman -S mingw-w64-ucrt-x86_64-hyphen-en
+pacman -S mingw-w64-ucrt-x86_64-iconv
+pacman -S mingw-w64-ucrt-x86_64-icu
+pacman -S mingw-w64-ucrt-x86_64-imagemagick
+pacman -S mingw-w64-ucrt-x86_64-imagemagick-docs
+pacman -S mingw-w64-ucrt-x86_64-libjpeg-turbo
+pacman -S mingw-w64-ucrt-x86_64-librsvg
+pacman -S mingw-w64-ucrt-x86_64-meld3
+pacman -S mingw-w64-ucrt-x86_64-openexr
+pacman -S mingw-w64-ucrt-x86_64-ripgrep
+pacman -S mingw-w64-ucrt-x86_64-scite
+pacman -S mingw-w64-ucrt-x86_64-scite-defaults
+pacman -S mingw-w64-ucrt-x86_64-texlive-bibtex-extra
+pacman -S mingw-w64-ucrt-x86_64-texlive-core
+pacman -S mingw-w64-ucrt-x86_64-texlive-extra-utils
+pacman -S mingw-w64-ucrt-x86_64-texlive-font-utils
+pacman -S mingw-w64-ucrt-x86_64-texlive-fonts-extra
+pacman -S mingw-w64-ucrt-x86_64-texlive-fonts-recommended
+pacman -S mingw-w64-ucrt-x86_64-texlive-formats-extra
+pacman -S mingw-w64-ucrt-x86_64-texlive-games
+pacman -S mingw-w64-ucrt-x86_64-texlive-humanities
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-arabic
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-chinese
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-cjk
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-cyrillic
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-czechslovak
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-english
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-european
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-french
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-german
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-greek
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-italian
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-japanese
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-korean
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-other
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-polish
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-portuguese
+pacman -S mingw-w64-ucrt-x86_64-texlive-lang-spanish
+pacman -S mingw-w64-ucrt-x86_64-texlive-latex-extra
+pacman -S mingw-w64-ucrt-x86_64-texlive-latex-recommended
+pacman -S mingw-w64-ucrt-x86_64-texlive-luatex
+pacman -S mingw-w64-ucrt-x86_64-texlive-metapost
+pacman -S mingw-w64-ucrt-x86_64-texlive-music
+pacman -S mingw-w64-ucrt-x86_64-texlive-pictures
+pacman -S mingw-w64-ucrt-x86_64-texlive-plain-generic
+pacman -S mingw-w64-ucrt-x86_64-texlive-pstricks
+pacman -S mingw-w64-ucrt-x86_64-texlive-publishers
+pacman -S mingw-w64-ucrt-x86_64-texlive-science
+pacman -S mingw-w64-ucrt-x86_64-ttf-0xproto-nerd
+pacman -S mingw-w64-ucrt-x86_64-ttf-firacode-nerd
+pacman -S mingw-w64-ucrt-x86_64-ttf-hack-nerd
+pacman -S mingw-w64-ucrt-x86_64-ttf-inconsolata-nerd
+pacman -S mingw-w64-ucrt-x86_64-ttf-sourcecodepro-nerd
+pacman -S mingw-w64-ucrt-x86_64-wget2
+pacman -S mingw-w64-ucrt-x86_64-winpty
+pacman -S mingw-w64-ucrt-x86_64-zeromq
+pacman -S mingw-w64-ucrt-x86_64-zoxide
+pacman -S msys2-runtime
+pacman -S p7zip
+pacman -S unzip
+pacman -S w3m
+pacman -S zip
 #+end_example
 
 Some of the packages are not really required but I use them and I would like to memorize my installation procedure
@@ -4059,6 +4124,7 @@ Most important commands taken from
 | =pacman -Qi <package>= | For locally installed packages.                                                                                                                  |
 | =pacman -Qe <package>= | To retrieve a list of all installed packages.                                                                                                    |
 | =pacman -Ql <package>= | To retrieve a list of the files installed by a package.                                                                                          |
+| =pacman -Qqe <package>= | To retrieve a list of all explicitly installed packages without versionings.                                                                     |
 |----------------------+--------------------------------------------------------------------------------------------------------------------------------------------------|
 
 *** Installed msys2/mingw64 packages
@@ -4068,354 +4134,106 @@ I will update this list from time to time. However, not all of these installed p
 This list just what is currently installed on my system.
 
 #+begin_example
-asciidoc 10.2.0-3
-autoconf-wrapper 20221207-1
-autoconf2.13 2.13-5
-autogen 5.18.16-4
-automake-wrapper 20221207-1
-automake1.11 1.11.6-6
-automake1.12 1.12.6-6
-automake1.13 1.13.4-7
-automake1.14 1.14.1-6
-automake1.15 1.15.1-4
-automake1.16 1.16.5-1
-base 2022.06-1
-base-devel 2022.12-2
-bison 3.8.2-4
-btyacc 20221106-1
-diffstat 1.65-1
-diffutils 3.8-4
-dos2unix 7.4.4-1
-flex 2.6.4-3
-gdb 11.1-6
-gettext-devel 0.21-2
-git 2.39.2-1
-gperf 3.1-5
-groff 1.22.4-4
-help2man 1.49.2-1
-intltool 0.51.0-3
-liblzo2 2.10-2
-libtool 2.4.7-3
-libunrar 6.2.2-1
-libunrar-devel 6.2.2-1
-lzop 1.04-1
-m4 1.4.19-2
-make 4.4-1
-man-db 2.10.2-3
-mercurial 6.3.2-1
-mingw-w64-clang-x86_64-boost 1.81.0-6
-mingw-w64-clang-x86_64-cgal 5.5.2-1
-mingw-w64-clang-x86_64-clang 15.0.7-3
-mingw-w64-clang-x86_64-clang-analyzer 15.0.7-3
-mingw-w64-clang-x86_64-clang-tools-extra 15.0.7-3
-mingw-w64-clang-x86_64-compiler-rt 15.0.7-3
-mingw-w64-clang-x86_64-crt-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-fox 1.6.57-4
-mingw-w64-clang-x86_64-git-repo 0.4.20-2
-mingw-w64-clang-x86_64-glfw 3.3.8-2
-mingw-w64-clang-x86_64-glm 0.9.9.8-2
-mingw-w64-clang-x86_64-headers-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-libmangle-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-libwinpthread-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-lld 15.0.7-3
-mingw-w64-clang-x86_64-lldb 15.0.7-2
-mingw-w64-clang-x86_64-llvm 15.0.7-3
-mingw-w64-clang-x86_64-make 4.4-2
-mingw-w64-clang-x86_64-mlir 15.0.7-2
-mingw-w64-clang-x86_64-ntldd-git r19.7fb9365-2
-mingw-w64-clang-x86_64-openmp 15.0.7-3
-mingw-w64-clang-x86_64-pkgconf 1~1.8.0-2
-mingw-w64-clang-x86_64-polly 15.0.7-2
-mingw-w64-clang-x86_64-qt6-3d 6.4.2-1
-mingw-w64-clang-x86_64-qt6-3d-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-5compat 6.4.2-1
-mingw-w64-clang-x86_64-qt6-5compat-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-activeqt 6.4.2-1
-mingw-w64-clang-x86_64-qt6-activeqt-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-base 6.4.2-5
-mingw-w64-clang-x86_64-qt6-base-debug 6.4.2-5
-mingw-w64-clang-x86_64-qt6-charts 6.4.2-1
-mingw-w64-clang-x86_64-qt6-charts-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-connectivity 6.4.2-1
-mingw-w64-clang-x86_64-qt6-connectivity-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-datavis3d 6.4.2-1
-mingw-w64-clang-x86_64-qt6-datavis3d-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-declarative 6.4.2-1
-mingw-w64-clang-x86_64-qt6-declarative-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-doc 6.4.1-1
-mingw-w64-clang-x86_64-qt6-imageformats 6.4.2-1
-mingw-w64-clang-x86_64-qt6-imageformats-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-lottie 6.4.2-1
-mingw-w64-clang-x86_64-qt6-lottie-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-multimedia 6.4.2-2
-mingw-w64-clang-x86_64-qt6-multimedia-debug 6.4.2-2
-mingw-w64-clang-x86_64-qt6-networkauth 6.4.2-1
-mingw-w64-clang-x86_64-qt6-networkauth-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-positioning 6.4.2-1
-mingw-w64-clang-x86_64-qt6-positioning-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-quick3d 6.4.2-1
-mingw-w64-clang-x86_64-qt6-quick3d-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-quicktimeline 6.4.2-1
-mingw-w64-clang-x86_64-qt6-quicktimeline-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-remoteobjects 6.4.2-1
-mingw-w64-clang-x86_64-qt6-remoteobjects-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-scxml 6.4.2-1
-mingw-w64-clang-x86_64-qt6-scxml-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-sensors 6.4.2-1
-mingw-w64-clang-x86_64-qt6-sensors-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-serialbus 6.4.2-1
-mingw-w64-clang-x86_64-qt6-serialbus-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-serialport 6.4.2-1
-mingw-w64-clang-x86_64-qt6-serialport-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-shadertools 6.4.2-1
-mingw-w64-clang-x86_64-qt6-shadertools-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-svg 6.4.2-1
-mingw-w64-clang-x86_64-qt6-svg-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-tools 6.4.2-1
-mingw-w64-clang-x86_64-qt6-tools-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-translations 6.4.2-1
-mingw-w64-clang-x86_64-qt6-virtualkeyboard 6.4.2-1
-mingw-w64-clang-x86_64-qt6-virtualkeyboard-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-webchannel 6.4.2-1
-mingw-w64-clang-x86_64-qt6-webchannel-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-websockets 6.4.2-1
-mingw-w64-clang-x86_64-qt6-websockets-debug 6.4.2-1
-mingw-w64-clang-x86_64-qt6-webview 6.4.2-1
-mingw-w64-clang-x86_64-qt6-webview-debug 6.4.2-1
-mingw-w64-clang-x86_64-spirv-headers 1~1.3.239.0-1
-mingw-w64-clang-x86_64-spirv-tools 2023.1-1
-mingw-w64-clang-x86_64-tools-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-vulkan-headers 1.3.242-1
-mingw-w64-clang-x86_64-vulkan-loader 1.3.242-1
-mingw-w64-clang-x86_64-vulkan-validation-layers 1.3.242-1
-mingw-w64-clang-x86_64-winpthreads-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-clang-x86_64-winstorecompat-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-aspell 0.60.8-2
-mingw-w64-ucrt-x86_64-aspell-de 20161207-2
-mingw-w64-ucrt-x86_64-aspell-en 2020.12.07-1
-mingw-w64-ucrt-x86_64-boost 1.81.0-6
-mingw-w64-ucrt-x86_64-cgal 5.5.2-1
-mingw-w64-ucrt-x86_64-clang-analyzer 15.0.7-3
-mingw-w64-ucrt-x86_64-clang-tools-extra 15.0.7-3
-mingw-w64-ucrt-x86_64-cmake 3.25.2-1
-mingw-w64-ucrt-x86_64-compiler-rt 15.0.7-3
-mingw-w64-ucrt-x86_64-crt-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-doxygen 1.9.6-2
-mingw-w64-ucrt-x86_64-eigen3 3.4.0-1
-mingw-w64-ucrt-x86_64-emacs-pdf-tools-server 1.0.0-1
-mingw-w64-ucrt-x86_64-fd 8.7.0-1
-mingw-w64-ucrt-x86_64-ffmpeg 5.1.2-3
-mingw-w64-ucrt-x86_64-fox 1.6.57-4
-mingw-w64-ucrt-x86_64-gcc-ada 12.2.0-10
-mingw-w64-ucrt-x86_64-gcc-fortran 12.2.0-10
-mingw-w64-ucrt-x86_64-gcc-libgfortran 12.2.0-10
-mingw-w64-ucrt-x86_64-gcc-objc 12.2.0-10
-mingw-w64-ucrt-x86_64-gdb 13.1-3
-mingw-w64-ucrt-x86_64-gdb-multiarch 13.1-3
-mingw-w64-ucrt-x86_64-git-repo 0.4.20-2
-mingw-w64-ucrt-x86_64-glfw 3.3.8-2
-mingw-w64-ucrt-x86_64-glm 0.9.9.8-2
-mingw-w64-ucrt-x86_64-gnutls 3.8.0-1
-mingw-w64-ucrt-x86_64-graphviz 2.44.1-12
-mingw-w64-ucrt-x86_64-headers-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-hugo 0.111.1-1
-mingw-w64-ucrt-x86_64-hunspell 1.7.2-1
-mingw-w64-ucrt-x86_64-hunspell-en 2020.12.07-1
-mingw-w64-ucrt-x86_64-imagemagick 7.1.0.62-1
-mingw-w64-ucrt-x86_64-inkscape 1.2.2-2
-mingw-w64-ucrt-x86_64-libblocksruntime 0.4.1-1
-mingw-w64-ucrt-x86_64-libgccjit 12.2.0-10
-mingw-w64-ucrt-x86_64-libmangle-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-libwinpthread-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-lld 15.0.7-3
-mingw-w64-ucrt-x86_64-lldb 15.0.7-2
-mingw-w64-ucrt-x86_64-llvm 15.0.7-3
-mingw-w64-ucrt-x86_64-make 4.4-2
-mingw-w64-ucrt-x86_64-meld3 3.22.0-1
-mingw-w64-ucrt-x86_64-mlir 15.0.7-2
-mingw-w64-ucrt-x86_64-ninja 1.11.1-3
-mingw-w64-ucrt-x86_64-ntldd-git r19.7fb9365-2
-mingw-w64-ucrt-x86_64-openblas 0.3.21-7
-mingw-w64-ucrt-x86_64-openmp 15.0.7-3
-mingw-w64-ucrt-x86_64-pkgconf 1~1.8.0-2
-mingw-w64-ucrt-x86_64-polly 15.0.7-2
-mingw-w64-ucrt-x86_64-python-pip 23.0.1-1
-mingw-w64-ucrt-x86_64-qt5-3d 5.15.8-3
-mingw-w64-ucrt-x86_64-qt5-activeqt 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-base 5.15.8+kde+r181-1
-mingw-w64-ucrt-x86_64-qt5-charts 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-connectivity 5.15.8+kde+r5-1
-mingw-w64-ucrt-x86_64-qt5-datavis3d 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-declarative 5.15.8+kde+r21-1
-mingw-w64-ucrt-x86_64-qt5-doc 5.15.5-1
-mingw-w64-ucrt-x86_64-qt5-gamepad 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-graphicaleffects 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-imageformats 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-location 5.15.8+kde+r3-1
-mingw-w64-ucrt-x86_64-qt5-lottie 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-multimedia 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-networkauth 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-purchasing 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-quick3d 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-quickcontrols 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-quickcontrols2 5.15.8+kde+r7-1
-mingw-w64-ucrt-x86_64-qt5-quicktimeline 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-remoteobjects 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-script 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-scxml 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-sensors 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-serialbus 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-serialport 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-speech 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-svg 5.15.8+kde+r8-1
-mingw-w64-ucrt-x86_64-qt5-tools 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-translations 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-virtualkeyboard 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-webchannel 5.15.8+kde+r3-1
-mingw-w64-ucrt-x86_64-qt5-webglplugin 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-websockets 5.15.8+kde+r2-1
-mingw-w64-ucrt-x86_64-qt5-webview 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-winextras 5.15.8-1
-mingw-w64-ucrt-x86_64-qt5-xmlpatterns 5.15.8-1
-mingw-w64-ucrt-x86_64-qt6-3d 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-3d-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-5compat 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-5compat-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-activeqt 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-activeqt-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-base 6.4.2-5
-mingw-w64-ucrt-x86_64-qt6-base-debug 6.4.2-5
-mingw-w64-ucrt-x86_64-qt6-charts 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-charts-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-connectivity 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-connectivity-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-datavis3d 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-datavis3d-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-declarative 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-declarative-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-doc 6.4.1-1
-mingw-w64-ucrt-x86_64-qt6-imageformats 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-imageformats-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-lottie 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-lottie-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-multimedia 6.4.2-2
-mingw-w64-ucrt-x86_64-qt6-multimedia-debug 6.4.2-2
-mingw-w64-ucrt-x86_64-qt6-networkauth 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-networkauth-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-positioning 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-positioning-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-quick3d 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-quick3d-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-quicktimeline 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-quicktimeline-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-remoteobjects 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-remoteobjects-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-scxml 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-scxml-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-sensors 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-sensors-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-serialbus 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-serialbus-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-serialport 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-serialport-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-shadertools 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-shadertools-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-svg 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-svg-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-tools 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-tools-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-translations 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-virtualkeyboard 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-virtualkeyboard-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-webchannel 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-webchannel-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-websockets 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-websockets-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-webview 6.4.2-1
-mingw-w64-ucrt-x86_64-qt6-webview-debug 6.4.2-1
-mingw-w64-ucrt-x86_64-quazip-qt5 1.4-2
-mingw-w64-ucrt-x86_64-ripgrep 13.0.0-1
-mingw-w64-ucrt-x86_64-spirv-headers 1~1.3.239.0-1
-mingw-w64-ucrt-x86_64-spirv-tools 2023.1-1
-mingw-w64-ucrt-x86_64-tools-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-tree-sitter 0.20.7-1
-mingw-w64-ucrt-x86_64-vulkan-headers 1.3.242-1
-mingw-w64-ucrt-x86_64-vulkan-loader 1.3.242-1
-mingw-w64-ucrt-x86_64-vulkan-validation-layers 1.3.242-1
-mingw-w64-ucrt-x86_64-winpthreads-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-winstorecompat-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-ucrt-x86_64-zeromq 4.3.4-2
-mingw-w64-x86_64-aspell 0.60.8-2
-mingw-w64-x86_64-aspell-de 20161207-2
-mingw-w64-x86_64-aspell-en 2020.12.07-1
-mingw-w64-x86_64-binutils 2.40-2
-mingw-w64-x86_64-boost 1.81.0-6
-mingw-w64-x86_64-cgal 5.5.2-1
-mingw-w64-x86_64-clang 15.0.7-3
-mingw-w64-x86_64-clang-analyzer 15.0.7-3
-mingw-w64-x86_64-clang-tools-extra 15.0.7-3
-mingw-w64-x86_64-cmake 3.25.2-1
-mingw-w64-x86_64-compiler-rt 15.0.7-3
-mingw-w64-x86_64-crt-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-doxygen 1.9.6-2
-mingw-w64-x86_64-eigen3 3.4.0-1
-mingw-w64-x86_64-emacs-pdf-tools-server 1.0.0-1
-mingw-w64-x86_64-fd 8.7.0-1
-mingw-w64-x86_64-ffmpeg 5.1.2-3
-mingw-w64-x86_64-gcc 12.2.0-10
-mingw-w64-x86_64-gcc-ada 12.2.0-10
-mingw-w64-x86_64-gcc-fortran 12.2.0-10
-mingw-w64-x86_64-gcc-libgfortran 12.2.0-10
-mingw-w64-x86_64-gcc-objc 12.2.0-10
-mingw-w64-x86_64-gdb 13.1-3
-mingw-w64-x86_64-gdb-multiarch 13.1-3
-mingw-w64-x86_64-glfw 3.3.8-2
-mingw-w64-x86_64-glm 0.9.9.8-2
-mingw-w64-x86_64-gnutls 3.8.0-1
-mingw-w64-x86_64-graphviz 2.44.1-12
-mingw-w64-x86_64-headers-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-hugo 0.111.1-1
-mingw-w64-x86_64-hunspell 1.7.2-1
-mingw-w64-x86_64-hunspell-en 2020.12.07-1
-mingw-w64-x86_64-imagemagick 7.1.0.62-1
-mingw-w64-x86_64-inkscape 1.2.2-2
-mingw-w64-x86_64-libblocksruntime 0.4.1-1
-mingw-w64-x86_64-libgccjit 12.2.0-10
-mingw-w64-x86_64-libmangle-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-make 4.4-2
-mingw-w64-x86_64-meld3 3.22.0-1
-mingw-w64-x86_64-ninja 1.11.1-3
-mingw-w64-x86_64-ntldd-git r19.7fb9365-2
-mingw-w64-x86_64-openblas 0.3.21-7
-mingw-w64-x86_64-python-pip 23.0.1-1
-mingw-w64-x86_64-qt5 5.15.3-1
-mingw-w64-x86_64-quazip-qt5 1.4-2
-mingw-w64-x86_64-ripgrep 13.0.0-1
-mingw-w64-x86_64-spirv-headers 1~1.3.239.0-1
-mingw-w64-x86_64-spirv-tools 2023.1-1
-mingw-w64-x86_64-tools-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-tree-sitter 0.20.7-1
-mingw-w64-x86_64-vulkan-validation-layers 1.3.242-1
-mingw-w64-x86_64-winpthreads-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-winstorecompat-git 10.0.0.r234.g283e5b23a-1
-mingw-w64-x86_64-zeromq 4.3.4-2
-p7zip 17.04-1
-pactoys r55.8860e1f-1
-patch 2.7.6-2
-patchutils 0.4.2-3
-pkgconf 1.9.4-1
-pkgfile 21-2
-quilt 0.66-3
-reflex 20221012-1
-scons 3.1.2-9
-swig 4.0.2-3
-texinfo 7.0.2-1
-texinfo-tex 7.0.2-1
-unrar 6.2.2-1
-unzip 6.0-2
-winpty 0.4.3-1
-xmlto 0.0.28-4
-zip 3.0-3
+base
+base-devel
+db
+dos2unix
+filesystem
+gcc
+liblzo2
+lzop
+man-db
+mingw-w64-ucrt-x86_64-7zip
+mingw-w64-ucrt-x86_64-antlr4-runtime-cpp
+mingw-w64-ucrt-x86_64-asciidoc
+mingw-w64-ucrt-x86_64-asciidoctor
+mingw-w64-ucrt-x86_64-aspell-de
+mingw-w64-ucrt-x86_64-aspell-en
+mingw-w64-ucrt-x86_64-astyle
+mingw-w64-ucrt-x86_64-bat
+mingw-w64-ucrt-x86_64-clang-analyzer
+mingw-w64-ucrt-x86_64-clang-tools-extra
+mingw-w64-ucrt-x86_64-cmake
+mingw-w64-ucrt-x86_64-cmake-docs
+mingw-w64-ucrt-x86_64-doxygen
+mingw-w64-ucrt-x86_64-dust
+mingw-w64-ucrt-x86_64-emacs
+mingw-w64-ucrt-x86_64-emacs-pdf-tools-server
+mingw-w64-ucrt-x86_64-eza
+mingw-w64-ucrt-x86_64-fd
+mingw-w64-ucrt-x86_64-ffmpeg
+mingw-w64-ucrt-x86_64-fzf
+mingw-w64-ucrt-x86_64-gdb
+mingw-w64-ucrt-x86_64-ghostscript
+mingw-w64-ucrt-x86_64-giflib
+mingw-w64-ucrt-x86_64-graphviz
+mingw-w64-ucrt-x86_64-graphviz-docs
+mingw-w64-ucrt-x86_64-grep
+mingw-w64-ucrt-x86_64-hugo
+mingw-w64-ucrt-x86_64-hunspell
+mingw-w64-ucrt-x86_64-hyphen
+mingw-w64-ucrt-x86_64-hyphen-en
+mingw-w64-ucrt-x86_64-iconv
+mingw-w64-ucrt-x86_64-icu
+mingw-w64-ucrt-x86_64-imagemagick
+mingw-w64-ucrt-x86_64-imagemagick-docs
+mingw-w64-ucrt-x86_64-libjpeg-turbo
+mingw-w64-ucrt-x86_64-librsvg
+mingw-w64-ucrt-x86_64-meld3
+mingw-w64-ucrt-x86_64-openexr
+mingw-w64-ucrt-x86_64-ripgrep
+mingw-w64-ucrt-x86_64-scite
+mingw-w64-ucrt-x86_64-scite-defaults
+mingw-w64-ucrt-x86_64-texlive-bibtex-extra
+mingw-w64-ucrt-x86_64-texlive-core
+mingw-w64-ucrt-x86_64-texlive-extra-utils
+mingw-w64-ucrt-x86_64-texlive-font-utils
+mingw-w64-ucrt-x86_64-texlive-fonts-extra
+mingw-w64-ucrt-x86_64-texlive-fonts-recommended
+mingw-w64-ucrt-x86_64-texlive-formats-extra
+mingw-w64-ucrt-x86_64-texlive-games
+mingw-w64-ucrt-x86_64-texlive-humanities
+mingw-w64-ucrt-x86_64-texlive-lang-arabic
+mingw-w64-ucrt-x86_64-texlive-lang-chinese
+mingw-w64-ucrt-x86_64-texlive-lang-cjk
+mingw-w64-ucrt-x86_64-texlive-lang-cyrillic
+mingw-w64-ucrt-x86_64-texlive-lang-czechslovak
+mingw-w64-ucrt-x86_64-texlive-lang-english
+mingw-w64-ucrt-x86_64-texlive-lang-european
+mingw-w64-ucrt-x86_64-texlive-lang-french
+mingw-w64-ucrt-x86_64-texlive-lang-german
+mingw-w64-ucrt-x86_64-texlive-lang-greek
+mingw-w64-ucrt-x86_64-texlive-lang-italian
+mingw-w64-ucrt-x86_64-texlive-lang-japanese
+mingw-w64-ucrt-x86_64-texlive-lang-korean
+mingw-w64-ucrt-x86_64-texlive-lang-other
+mingw-w64-ucrt-x86_64-texlive-lang-polish
+mingw-w64-ucrt-x86_64-texlive-lang-portuguese
+mingw-w64-ucrt-x86_64-texlive-lang-spanish
+mingw-w64-ucrt-x86_64-texlive-latex-extra
+mingw-w64-ucrt-x86_64-texlive-latex-recommended
+mingw-w64-ucrt-x86_64-texlive-luatex
+mingw-w64-ucrt-x86_64-texlive-metapost
+mingw-w64-ucrt-x86_64-texlive-music
+mingw-w64-ucrt-x86_64-texlive-pictures
+mingw-w64-ucrt-x86_64-texlive-plain-generic
+mingw-w64-ucrt-x86_64-texlive-pstricks
+mingw-w64-ucrt-x86_64-texlive-publishers
+mingw-w64-ucrt-x86_64-texlive-science
+mingw-w64-ucrt-x86_64-ttf-0xproto-nerd
+mingw-w64-ucrt-x86_64-ttf-firacode-nerd
+mingw-w64-ucrt-x86_64-ttf-hack-nerd
+mingw-w64-ucrt-x86_64-ttf-inconsolata-nerd
+mingw-w64-ucrt-x86_64-ttf-sourcecodepro-nerd
+mingw-w64-ucrt-x86_64-wget2
+mingw-w64-ucrt-x86_64-winpty
+mingw-w64-ucrt-x86_64-zeromq
+mingw-w64-ucrt-x86_64-zoxide
+msys2-runtime
+p7zip
+unzip
+w3m
+zip
 #+end_example
 
 *** Constants
@@ -4502,13 +4320,13 @@ zip 3.0-3
 ;; Ghostel installation
 ;;
 (defconst psimacs/config/ghostel-shell-bash
-  `(,psimacs/config/msys-runtime-cmd "-defterm" "-here" "-no-start" "-use-full-path" "-mingw64")
+  `(,psimacs/config/msys-runtime-cmd "-defterm" "-here" "-no-start" "-use-full-path" "-ucrt64")
   ;;
   ;; -defterm       : Set terminal type (-defterm | -mintty | -conemu | -alacritty)
   ;; -here          : Use current directory as working
   ;; -no-start      : Do not use "start" command and return login shell resulting errorcode as this batch file resulting errorcode.
   ;; -use-full-path : To export full current PATH from environment into MSYS2.
-  ;; -mingw64       : Set shell type (-mingw32 | -mingw64 | -ucrt64 | -clang64 | -msys[2] | -clangarm64)
+  ;; -ucrt64        : Set shell type (-mingw32 | -mingw64 | -ucrt64 | -clang64 | -msys[2] | -clangarm64)
   "The psimacs ghostel bash command root directory.")
 
 (defconst psimacs/config/ghostel-shell-powershell
@@ -4838,68 +4656,87 @@ pathes. Therefore our Windows OS [[https://www.python.org/][Python]] should alwa
   (psimacs/file-system/concat-directory psimacs/config/python-tools-dir "MS-Visual-Studio")
   "The psimacs personal MS Visual Studio python directory.")
 
-(defun psimacs/config/find-python-dir ()
-    "Get a decent python installation.
-
-This is pretty ugly, but different python installation might be in use on different machines."
-    (interactive)
-    (if psimacs/system/is-win32-p
-        (if (getenv "VIRTUAL_ENV")
-            (psimacs/file-system/concat-directory (getenv "VIRTUAL_ENV") "Scripts")
-          (let ((py3-10  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python310"))
-                (py3-11  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python311"))
-                (py3-12  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python312"))
-                (py3-13  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python313"))
-                (py3-14  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python314"))
-                (py3-15  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python315"))
-                (py3-16  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python316"))
-                (py3-17  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python317"))
-                (py3-18  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python318"))
-                (py3-19  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python319"))
-                (py3-20  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python320"))
-                (py3-21  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python321"))
-               )
-
-              (or (getenv "EMACS_PYTHON")
-                  (cond
-                        ((file-exists-p py3-21 ) py3-21)
-                        ((file-exists-p py3-20 ) py3-20)
-                        ((file-exists-p py3-19 ) py3-19)
-                        ((file-exists-p py3-18 ) py3-18)
-                        ((file-exists-p py3-17 ) py3-17)
-                        ((file-exists-p py3-16 ) py3-16)
-                        ((file-exists-p py3-15 ) py3-15)
-                        ((file-exists-p py3-14 ) py3-14)
-                        ((file-exists-p py3-13 ) py3-13)
-                        ((file-exists-p py3-12 ) py3-12)
-                        ((file-exists-p py3-11 ) py3-11)
-                        ((file-exists-p py3-10 ) py3-10)
-                  ))
-          )
-        )
-      ;; Linux
-      (if (getenv "VIRTUAL_ENV")
-          (psimacs/file-system/concat-directory (getenv "VIRTUAL_ENV") "bin")
-        psimacs/config/msys-runtime-dir
-      )
+(defconst psimacs/config/python_venv
+    (if (getenv "VIRTUAL_ENV")
+        (getenv "VIRTUAL_ENV")
+      (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python311_0" ".venv")
     )
+    "The default python virtual environment to use.
+
+If environment variable VIRTUAL_ENV is set it is used. Otherwise a hardcoded default
+is taken.
+"
 )
 
-(defconst psimacs/config/python-install-dir
-  (let ( (f (psimacs/config/find-python-dir)) )
-    (if f (file-name-as-directory f) nil))
-  "The psimacs used python installation directory.")
+;(defun psimacs/config/find-python-dir ()
+;    "Get a decent python installation.
+;
+;This is pretty ugly, but different python installation might be in use on different machines."
+;    (interactive)
+;    (if psimacs/system/is-win32-p
+;        (if (getenv "VIRTUAL_ENV")
+;            (psimacs/file-system/concat-directory (getenv "VIRTUAL_ENV") "Scripts")
+;          (let ((py3-10  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python310"))
+;                (py3-11  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python311"))
+;                (py3-12  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python312"))
+;                (py3-13  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python313"))
+;                (py3-14  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python314"))
+;                (py3-15  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python315"))
+;                (py3-16  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python316"))
+;                (py3-17  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python317"))
+;                (py3-18  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python318"))
+;                (py3-19  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python319"))
+;                (py3-20  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python320"))
+;                (py3-21  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "Python321"))
+;               )
+;
+;              (or (getenv "EMACS_PYTHON")
+;                  (cond
+;                        ((file-exists-p py3-21 ) py3-21)
+;                        ((file-exists-p py3-20 ) py3-20)
+;                        ((file-exists-p py3-19 ) py3-19)
+;                        ((file-exists-p py3-18 ) py3-18)
+;                        ((file-exists-p py3-17 ) py3-17)
+;                        ((file-exists-p py3-16 ) py3-16)
+;                        ((file-exists-p py3-15 ) py3-15)
+;                        ((file-exists-p py3-14 ) py3-14)
+;                        ((file-exists-p py3-13 ) py3-13)
+;                        ((file-exists-p py3-12 ) py3-12)
+;                        ((file-exists-p py3-11 ) py3-11)
+;                        ((file-exists-p py3-10 ) py3-10)
+;                  ))
+;          )
+;        )
+;      ;; Linux
+;      (if (getenv "VIRTUAL_ENV")
+;          (psimacs/file-system/concat-directory (getenv "VIRTUAL_ENV") "bin")
+;        psimacs/config/msys-runtime-dir
+;      )
+;    )
+;)
+;
+;(defconst psimacs/config/python-install-dir
+;  (let ( (f (psimacs/config/find-python-dir)) )
+;    (if f (file-name-as-directory f) nil))
+;  "The psimacs used python installation directory.")
+;
+;(defconst psimacs/config/python-runtime-dir
+;  psimacs/config/python-install-dir
+;  "The psimacs used python runtime directory.")
+;
+;(defconst psimacs/config/python-scripts-dir
+;  (if psimacs/system/is-win32-p
+;      (psimacs/file-system/concat-directory psimacs/config/python-install-dir "Scripts")
+;    psimacs/config/python-runtime-dir
+;  )
+;  "The psimacs used python scripts directory.")
 
-(defconst psimacs/config/python-runtime-dir
-  psimacs/config/python-install-dir
-  "The psimacs used python runtime directory.")
-
-(defconst psimacs/config/python-scripts-dir
+(defconst psimacs/config/python-venv-runtime-dir
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-directory psimacs/config/python-install-dir "Scripts")
-    psimacs/config/python-runtime-dir
+      (psimacs/file-system/concat-directory psimacs/config/python_venv "Scripts")
+    (psimacs/file-system/concat-directory psimacs/config/python_venv "bin")
   )
-  "The psimacs used python scripts directory.")
+  "The psimacs used python runtime directory.")
 
 (defconst psimacs/config/python-extensions-dir
   (psimacs/file-system/concat-directory psimacs/config/site-lisp-dir "python")
@@ -4911,67 +4748,78 @@ This is pretty ugly, but different python installation might be in use on differ
 
 (defconst psimacs/config/python-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-runtime-dir "python.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-runtime-dir "python.exe")
+      "python.exe"
     "python3")
   "The psimacs used python runtime.")
 
 (defconst psimacs/config/ipython-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "ipython3.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "ipython3.exe")
+      "ipython.exe"
     "ipython3")
   "The psimacs used ipython runtime.")
 
 (defconst psimacs/config/jupyter-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "jupyter.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "jupyter.exe")
+      "jupyter.exe"
     "jupyter")
   "The psimacs used jupyter runtime.")
 
 (defconst psimacs/config/flake8-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "flake8.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "flake8.exe")
+      "flake8.exe"
     "flake8")
   "The psimacs used python flake8 runtime.")
 
 (defconst psimacs/config/pylint-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pylint.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pylint.exe")
+      "pylint.exe"
     "pylint")
   "The psimacs used python pylint runtime.")
 
 (defconst psimacs/config/mypy-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "mypy.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "mypy.exe")
+      "mypy.exe"
     "mypy")
   "The psimacs used python mypy runtime.")
 
 (defconst psimacs/config/pyflakes-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pyflakes.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pyflakes.exe")
+      "pyflakes.exe"
     "pyflakes")
   "The psimacs used python pyflakes runtime.")
 
 (defconst psimacs/config/autoflake-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "autoflake.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "autoflake.exe")
+      "autoflake.exe"
     "autoflake")
   "The psimacs used python autoflake runtime.")
 
 (defconst psimacs/config/black-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "black.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "black.exe")
+      "black.exe"
     "black")
   "The psimacs used python black runtime.")
 
 (defconst psimacs/config/yapf-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "yapf.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "yapf.exe")
+      "yapf.exe"
     "yapf")
   "The psimacs used python yapf runtime.")
 
 (defconst psimacs/config/pyls-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pyls.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "pyls.exe")
+      "pyls.exe"
     "pyls")
   "The psimacs used python pyls runtime.")
 #+end_src
@@ -4984,7 +4832,8 @@ This is pretty ugly, but different python installation might be in use on differ
 ;;
 (defconst psimacs/config/isbn-meta-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "isbn_meta.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "isbn_meta.exe")
+      "isbn_meta.exe"
     "isbn_meta")
   "The psimacs used python runtime.")
 #+end_src
@@ -5000,25 +4849,29 @@ It must be alongside with installed with [[https://www.python.org/][Python]].
 ;;
 (defconst psimacs/config/sphinx-apidoc-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-apidoc.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-apidoc.exe")
+      "sphinx-apidoc.exe"
     "sphinx-apidoc")
   "The psimacs used sphinx-apidoc runtime.")
 
 (defconst psimacs/config/sphinx-autogen-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-autogen.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-autogen.exe")
+      "sphinx-autogen.exe"
     "sphinx-autogen")
   "The psimacs used sphinx-autogen runtime.")
 
 (defconst psimacs/config/sphinx-build-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-build.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-build.exe")
+      "sphinx-build.exe"
     "sphinx-build")
   "The psimacs used sphinx-build runtime.")
 
 (defconst psimacs/config/sphinx-quickstart-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-quickstart.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "sphinx-quickstart.exe")
+      "sphinx-quickstart.exe"
     "sphinx-quickstart")
   "The psimacs used sphinx-quickstart runtime.")
 
@@ -5286,7 +5139,8 @@ properly installed [[https://git-scm.com/][Git]] program. A portable version is 
 
 (defconst psimacs/config/cmake-format-runtime-exe
   (if psimacs/system/is-win32-p
-      (psimacs/file-system/concat-file psimacs/config/python-scripts-dir "cmake-format.exe")
+      ;(psimacs/file-system/concat-file psimacs/config/python-scripts-dir "cmake-format.exe")
+      "cmake-format.exe"
     "cmake-format")
   "The psimacs used cmake-format runtime.")
 #+end_src
@@ -5462,6 +5316,10 @@ It is based on the [[https://llvm.org/][LLVM Compiler Infrastructure]].
 (defconst psimacs/config/projectile-cache-file
   (psimacs/file-system/concat-file psimacs/config/projectile-dir ".projectile.cache")
   "The psimacs projectile cache file.")
+
+(defconst psimacs/config/project-list-file
+  (psimacs/file-system/concat-file psimacs/config/projectile-dir "project.eld")
+  "The psimacs project list file.")
 
 (defconst psimacs/config/projectile-frecency-file
   (psimacs/file-system/concat-file psimacs/config/projectile-dir ".projectile-frecency.eld")
@@ -5646,8 +5504,9 @@ correct parents search path setup. Be explicit. Additionally, synchronize the en
 (setq exec-path
       (append `(
                 ,psimacs/config/ssh-env-dir
-                ,psimacs/config/python-runtime-dir
-                ,psimacs/config/python-scripts-dir
+                ;,psimacs/config/python-runtime-dir
+                ;,psimacs/config/python-scripts-dir
+                ,psimacs/config/python-venv-runtime-dir
                 ,psimacs/config/java-runtime-dir
                 ,psimacs/config/git-runtime-dir
                 ,psimacs/config/msys-env-runtime-dir
@@ -6679,7 +6538,7 @@ bash shell the following code each =info= directory. This will create or update 
 cd \ils/msys64/usr/share/info
 for i in *info*; do install-info.exe $i dir; done
 
-cd c:/utils/msys64/mingw64/share/info
+cd c:/utils/msys64/ucrt64/share/info
 for i in *info*; do install-info.exe $i dir; done
 #+end_src
 
@@ -10773,6 +10632,28 @@ auto-save-mode.
 )
 #+end_src
 
+*** Auto Save the Scratch Buffer
+
+Package [[https://github.com/Fanael/persistent-scratch][persistent-scratch]] allows the automatic
+saving of the scratch buffer.
+
+We periodically on idle into one file and restore that file on the next emacs startup.
+
+#+begin_src emacs-lisp :tangle config/init-basic-auto-save.el
+(use-package persistent-scratch
+    :straight t
+    :custom
+        ;; Define your custom save file path
+        (persistent-scratch-save-file psimacs/config/scratch-save-file)
+        ;; Save after 10 seconds of idle time
+        (persistent-scratch-autosave-interval '(idle . 10))
+        ;; Optional: disable unlimited backup files
+        (persistent-scratch-backup-directory nil)
+    :config
+        (persistent-scratch-setup-default)
+)
+#+end_src
+
 *** History
 
 Package [[https://www.emacswiki.org/emacs/SaveHist][savehist]] automatically save minibuffer, kill-ring, search-ring and regexp-search-ring histories to a file.
@@ -12092,6 +11973,47 @@ Some usefule key bindings and commands:
    ("M-s" . dirvish-setup-menu)
    ("M-e" . dirvish-emerge-menu)
    ("M-j" . dirvish-fd-jump))
+)
+#+end_src
+
+*** ztree
+
+Package [[https://codeberg.org/fourier/ztree][ztree]] is a project dedicated
+to the implementation of several text-tree applications inside *Emacs*. It
+consists of 2 subprojects: =ztree-diff= and =ztree-dir=.
+
+**** ztree-diff
+
+=ztree-diff= is a directory-diff tool for *Emacs*. It supports showing the difference
+between two directories; calling =Ediff= for not matching files, copying between
+directories, deleting file/directories, hiding/showing equal files/directories.
+
+The comparison itself performed with the external =GNU diff tool=, so make sure to have
+one in the executable path.
+
+| Key bindings | Description                                                                                                 |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+| =RET=          | Open/Close directories.                                                                                     |
+| =SPACE=        | Open/Close directories.                                                                                     |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+| =RET=          | on different files starts the =Ediff= (or open file if one absent or the same).                               |
+| =SPACE=        | Show the simple diff window for the current file instead of =Ediff= (or view file if one absent or the same). |
+| =BACKSPACE=    | Jump to the parent directory.                                                                               |
+| =x=            | Toggle open/closed state of the subtree of the current directory.                                           |
+| =TAB=          | Fast switch between panels                                                                                  |
+| =h=            | Toggle show/hide identical files/directories                                                                |
+| =H=            | Toggle show/hide hidden/ignored files/directories                                                           |
+| =C=            | Copy current file or directory to the left or right panel                                                   |
+| =D=            | Delete current file or directory                                                                            |
+| =v=            | Quick view the current file                                                                                 |
+| =r=            | Initiates the rescan/refresh of current file or subdirectory                                                |
+| =F5=           | Forces the full rescan.                                                                                     |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+
+#+begin_src emacs-lisp :tangle config/init-basic-handling.el
+(use-package ztree
+  :straight t
+  :commands (ztree-dir ztree-diff)
 )
 #+end_src
 
@@ -16149,6 +16071,28 @@ Global bindings:
 )
 #+end_src
 
+** Python Virtual Environment
+
+Package [[https://github.com/jorgenschaefer/pyvenv][pyvenv]] is a simple global minor mode which will replicate the changes done by
+virtualenv activation inside Emacs.
+
+#+begin_src emacs-lisp :tangle config/init-virtual-python-env.el :var file-description="Setup the virtual python environment"
+(use-package pyvenv
+  :straight t
+  :demand t
+  :config
+    (pyvenv-mode 1)
+
+    ;; Set your default virtual environment on startup
+    (let ((default-venv psimacs/config/python_venv))
+        (when (file-directory-p default-venv)
+            (pyvenv-activate default-venv)
+        )
+    )
+)
+
+#+end_src
+
 ** AI Tools
 
 Setup of some AI tools for assisting work.
@@ -17201,6 +17145,8 @@ The file is only created if it does not already exist."
         (setq projectile-known-projects-file psimacs/config/projectile-known-projects-file)
         (setq projectile-cache-file          psimacs/config/projectile-cache-file)
 
+        (setq project-list-file psimacs/config/project-list-file)
+
     :config
 
         (defun psimacs/config/projectile-compile-project (fun type &rest args)
@@ -17940,6 +17886,13 @@ See also:
 
 #+begin_src emacs-lisp :tangle config/init-advanced-magit.el :var file-description="Advanced magit setup"
 ;;
+;; Magit-section is used by diff-review as a requirement
+;;
+(use-package magit-section
+  :straight t
+)
+
+;;
 ;; User interface for Git
 ;;
 (use-package magit
@@ -17956,6 +17909,118 @@ See also:
 
         (add-hook 'git-commit-setup-hook 'flyspell-mode)
 
+)
+#+end_src
+
+*** Diff-Review
+
+Package [[https://github.com/xiaoxinghu/diff-review][diff-review]] provides a way to do
+a git diff in *Emacs* the way a pull request page does.
+
+These single-key commands work directly inside the review tree overview and the file sidebar:
+
+#+attr_html: :class styledtable1
+| Key binding | Command | Description                                               |
+|-------------+---------+-----------------------------------------------------------|
+| =RET=         |         | Open the file at point or fold/unfold a directory.        |
+| =n=           |         | Move to the next file.                                    |
+| =p=           |         | Move to the previous file.                                |
+| =u=           |         | Jump to the next unviewed file.                           |
+| =v=           |         | Toggle the viewed mark on the file at point.              |
+| =g=           |         | Rescan the git diff.                                      |
+| =t=           |         | Show or hide the file tree sidebar.                       |
+| =A=           |         | Approve the current head commit.                          |
+| =C=           |         | Request changes on the current head commit.               |
+| =C-c C-c=     |         | Toggle between the review overview and its raw JSON file. |
+| =?=           |         | Display help and mode bindings.                           |
+| =q=           |         | End and close the review.                                 |
+|-------------+---------+-----------------------------------------------------------|
+
+Inside an actual source file, commands sit under the =C-c r= prefix. =M-g n= and =M-g p= also work globally
+in review files without a prefix.
+
+#+attr_html: :class styledtable1
+| Key binding | Command                              | Description                                                    |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+| =M-g n=       | =M-x diff-review-next-hunk=            | Jump to the next hunk (crosses into the next file).            |
+| =M-g p=       | =M-x diff-review-previous-hunk=        | Jump to the previous hunk (crosses into the previous file).    |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+| =C-c r n=     | =M-x diff-review-next-hunk=            | Jump to the next hunk (crosses into the next file).            |
+| =C-c r p=     | =M-x diff-review-previous-hunk=        | Jump to the previous hunk (crosses into the previous file).    |
+| =C-c r c=     | =M-x diff-review-comment=              | Leave a comment on the active region or line at point.         |
+| =C-c r r=     | =M-x diff-review-reply=                | Reply to the comment thread at point.                          |
+| =C-c r x=     | =M-x diff-review-resolve=              | Resolve or reopen the thread at point.                         |
+| =C-c r D=     | =M-x diff-review-delete-thread=        | Delete the thread at point.                                    |
+| =C-c r o=     | =M-x diff-review-toggle-threads=       | Expand all threads, or collapse back to only the one at point. |
+| =C-c r N=     | =M-x diff-review-next-thread=          | Jump to the next comment thread across files.                  |
+| =C-c r P=     | =M-x diff-review-previous-thread=      | Jump to the previous comment thread across files.              |
+| =C-c r v=     | =M-x diff-review-viewed-and-next=      | Mark current file viewed and open the next unviewed file.      |
+| =C-c r z=     | =M-x diff-review-toggle-focus=         | Fold or unfold unchanged context lines.                        |
+| =C-c r d=     | =M-x diff-review-toggle-inline-removed= | Show or hide inline removed lines.                             |
+| =C-c r t=     | =M-x diff-review-toggle-sidebar=       | Show or hide the sidebar.                                      |
+| =C-c r l=     | =M-x diff-review-overview=             | Return to the review overview buffer.                          |
+| =C-c r q=     | =M-x diff-review-quit=                 | End the review.                                                |
+| =C-c r C-h=   |                                      | List all diff-review file commands.                            |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+
+#+begin_src emacs-lisp :tangle config/init-advanced-magit.el :var file-description="Advanced magit setup"
+;;
+;; diff-review
+;;
+(use-package diff-review
+  :straight (:host github
+             :repo "xiaoxinghu/diff-review"
+             :files ("*.el"))
+  :after (magit magit-section)
+  :custom
+    ;; Optional: Change the default file prefix from "C-c _" to something easier to type
+    (diff-review-command-prefix "C-c r")
+  :bind
+    ;; Add direct custom bindings active only when reviewing a file
+    (:map diff-review-file-mode-map
+        ("M-n" . diff-review-next-hunk)
+        ("M-p" . diff-review-previous-hunk)
+        ("C-c c" . diff-review-comment)
+    )
+  :config
+    (diff-review-magit-mode 1))
+#+end_src
+
+*** Difftastic
+
+Package [[https://github.com/pkryger/difftastic.el][difftastic.el]] is a wrapper around the structural diff tool [[https://github.com/wilfred/difftastic][difftastic]] that compares files based on their syntax
+instead of a line by line comparsion. Difftastic supports over 30 programming languages.
+
+The [[https://github.com/pkryger/difftastic.el][difftastic.el]] package automatically displays  [[https://github.com/wilfred/difftastic][difftastic]]’s output within Emacs using faces from your user theme,
+ensuring consistency with your overall coding environment.
+
+The following commands and functions are meant to help invoking difftastic depending on context and desired outcome.
+
+#+attr_html: :class styledtable1
+| Key binding | Command                                      | Description                                                                                                                                                                                                                               |
+|-------------+----------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|             | =M-x difftastic-magit-diff=                    | Show the result of =git diff ARGS -- FILES= with =difftastic=. This is the main entry point for DWIM action, so it tries to guess revision or range.                                                                                          |
+|             | =M-x difftastic-magit-show=                    | Show the result of =git show ARG= with =difftastic=. It tries to guess =ARG=, and ask for it when can’t. When called with prefix argument it will ask for =ARG=.                                                                                  |
+|             | =M-x difftastic-magit-diff-buffer-file=        | Show =diff= for the blob or file visited in the current buffer with =difftastic=. When the buffer visits a blob, then show the respective commit. When the buffer visits a file, then show the differences between HEAD and the working tree. |
+|             | =M-x difftastic-forge-pullreq-show-diff=       | Show the result of =git diff BASE...HEAD= with =difftastic=. When buffer is a forge pull request buffer, of point is at a pull-request, then show diff for that pull request. Otherwise, ask for pull request branches to compare.            |
+|             | =M-x difftastic-forge-create-pulreq-show-diff= | Show =diff= for a new pull request. This has been designed to be used in forge-edit-post-hook.                                                                                                                                              |
+|             | =M-x difftastic-files=                         | Show the result of =difft FILE-A FILE-B=. When called with prefix argument it will ask for language to use, instead of relaying on difftastic’s detection mechanism.                                                                        |
+|             | =M-x difftastic-buffers=                       | Show the result of =difft BUFFER-A BUFFER-B=. Language is guessed based on buffers modes. When called with prefix argument it will ask for language to use.                                                                                 |
+|             | =M-x difftastic-file-bufer=                    | Show the result of =difft BUFFER BUFFER-FILE=. Language is guessed based on buffer mode. When called with prefix argument it will ask for language to use.                                                                                  |
+|             | =M-x difftastic-dired-diff=                    | Same as =dired-diff=, but with =difftastic-files= instead of the built-in =diff=.                                                                                                                                                               |
+|             | =M-x difftastic-git-diff-range=                | Transform =ARGS= for =difftastic= and show the result of =git diff ARGS REV-OR-RANGE -- FILES= with =difftastic=.                                                                                                                                 |
+|-------------+----------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+#+begin_src emacs-lisp :tangle config/init-advanced-magit.el :var file-description="Advanced magit setup"
+;;
+;; Install the difftastic shim
+;;
+(use-package difftastic
+  :straight t
+  :after magit
+  :bind (:map magit-diff-mode-map
+              ("D" . difftastic-magit-diff)
+              ("S" . difftastic-magit-show))
 )
 #+end_src
 
@@ -25382,7 +25447,13 @@ Keybinding for the *org note buffer* in =org-noter-mode=:
 ;;
 ;; Major mode for reading EPUBs in Emacs
 ;;
-(use-package nov)
+(use-package nov
+    :straight
+        (:repo "emacs-pe/nov.el"
+         :host github
+         :type git
+         :files ("*.el"))
+)
 
 ;;
 ;; Install org-noter

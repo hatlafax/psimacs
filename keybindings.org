@@ -1651,6 +1651,38 @@ Some usefule key bindings and commands:
 |             | =C-u M-x dired-do-find-marked-files==        | Open marked files, without splitting window.                                             |
 |-------------+--------------------------------------------+------------------------------------------------------------------------------------------|
 
+** ztree
+
+Package [[https://codeberg.org/fourier/ztree][ztree]] is a project dedicated
+to the implementation of several text-tree applications inside *Emacs*. It
+consists of 2 subprojects: =ztree-diff= and =ztree-dir=.
+
+=ztree-diff= is a directory-diff tool for *Emacs*. It supports showing the difference
+between two directories; calling =Ediff= for not matching files, copying between
+directories, deleting file/directories, hiding/showing equal files/directories.
+
+The comparison itself performed with the external =GNU diff tool=, so make sure to have
+one in the executable path.
+
+| Key bindings | Description                                                                                                 |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+| =RET=          | Open/Close directories.                                                                                     |
+| =SPACE=        | Open/Close directories.                                                                                     |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+| =RET=          | on different files starts the =Ediff= (or open file if one absent or the same).                               |
+| =SPACE=        | Show the simple diff window for the current file instead of =Ediff= (or view file if one absent or the same). |
+| =BACKSPACE=    | Jump to the parent directory.                                                                               |
+| =x=            | Toggle open/closed state of the subtree of the current directory.                                           |
+| =TAB=          | Fast switch between panels                                                                                  |
+| =h=            | Toggle show/hide identical files/directories                                                                |
+| =H=            | Toggle show/hide hidden/ignored files/directories                                                           |
+| =C=            | Copy current file or directory to the left or right panel                                                   |
+| =D=            | Delete current file or directory                                                                            |
+| =v=            | Quick view the current file                                                                                 |
+| =r=            | Initiates the rescan/refresh of current file or subdirectory                                                |
+| =F5=           | Forces the full rescan.                                                                                     |
+|--------------+-------------------------------------------------------------------------------------------------------------|
+
 ** Perspective
 
 The [[https://github.com/nex3/perspective-el][perspective]] package provides multiple named workspaces
@@ -3466,6 +3498,82 @@ See also:
 | =U=           | =M-x magit-unstage-all=              | Remove all changes from staging area.             |
 |             |                                    |                                                   |
 |-------------+------------------------------------+---------------------------------------------------|
+
+** Diff-Review
+
+Package [[https://github.com/xiaoxinghu/diff-review][diff-review]] provides a way to do
+a git diff in *Emacs* the way a pull request page does.
+
+These single-key commands work directly inside the review tree overview and the file sidebar:
+
+#+attr_html: :class styledtable1
+| Key binding | Command | Description                                               |
+|-------------+---------+-----------------------------------------------------------|
+| =RET=         |         | Open the file at point or fold/unfold a directory.        |
+| =n=           |         | Move to the next file.                                    |
+| =p=           |         | Move to the previous file.                                |
+| =u=           |         | Jump to the next unviewed file.                           |
+| =v=           |         | Toggle the viewed mark on the file at point.              |
+| =g=           |         | Rescan the git diff.                                      |
+| =t=           |         | Show or hide the file tree sidebar.                       |
+| =A=           |         | Approve the current head commit.                          |
+| =C=           |         | Request changes on the current head commit.               |
+| =C-c C-c=     |         | Toggle between the review overview and its raw JSON file. |
+| =?=           |         | Display help and mode bindings.                           |
+| =q=           |         | End and close the review.                                 |
+|-------------+---------+-----------------------------------------------------------|
+
+Inside an actual source file, commands sit under the =C-c r= prefix. =M-g n= and =M-g p= also work globally
+in review files without a prefix.
+
+#+attr_html: :class styledtable1
+| Key binding | Command                              | Description                                                    |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+| =M-g n=       | =M-x diff-review-next-hunk=            | Jump to the next hunk (crosses into the next file).            |
+| =M-g p=       | =M-x diff-review-previous-hunk=        | Jump to the previous hunk (crosses into the previous file).    |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+| =C-c r n=     | =M-x diff-review-next-hunk=            | Jump to the next hunk (crosses into the next file).            |
+| =C-c r p=     | =M-x diff-review-previous-hunk=        | Jump to the previous hunk (crosses into the previous file).    |
+| =C-c r c=     | =M-x diff-review-comment=              | Leave a comment on the active region or line at point.         |
+| =C-c r r=     | =M-x diff-review-reply=                | Reply to the comment thread at point.                          |
+| =C-c r x=     | =M-x diff-review-resolve=              | Resolve or reopen the thread at point.                         |
+| =C-c r D=     | =M-x diff-review-delete-thread=        | Delete the thread at point.                                    |
+| =C-c r o=     | =M-x diff-review-toggle-threads=       | Expand all threads, or collapse back to only the one at point. |
+| =C-c r N=     | =M-x diff-review-next-thread=          | Jump to the next comment thread across files.                  |
+| =C-c r P=     | =M-x diff-review-previous-thread=      | Jump to the previous comment thread across files.              |
+| =C-c r v=     | =M-x diff-review-viewed-and-next=      | Mark current file viewed and open the next unviewed file.      |
+| =C-c r z=     | =M-x diff-review-toggle-focus=         | Fold or unfold unchanged context lines.                        |
+| =C-c r d=     | =M-x diff-review-toggle-inline-removed= | Show or hide inline removed lines.                             |
+| =C-c r t=     | =M-x diff-review-toggle-sidebar=       | Show or hide the sidebar.                                      |
+| =C-c r l=     | =M-x diff-review-overview=             | Return to the review overview buffer.                          |
+| =C-c r q=     | =M-x diff-review-quit=                 | End the review.                                                |
+| =C-c r C-h=   |                                      | List all diff-review file commands.                            |
+|-------------+--------------------------------------+----------------------------------------------------------------|
+
+** Difftastic
+
+Package [[https://github.com/pkryger/difftastic.el][difftastic.el]] is a wrapper around the structural diff tool [[https://github.com/wilfred/difftastic][difftastic]] that compares files based on their syntax
+instead of a line by line comparsion. Difftastic supports over 30 programming languages.
+
+The [[https://github.com/pkryger/difftastic.el][difftastic.el]] package automatically displays  [[https://github.com/wilfred/difftastic][difftastic]]’s output within Emacs using faces from your user theme,
+ensuring consistency with your overall coding environment.
+
+The following commands and functions are meant to help invoking difftastic depending on context and desired outcome.
+
+#+attr_html: :class styledtable1
+| Key binding | Command                                      | Description                                                                                                                                                                                                                               |
+|-------------+----------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|             | =M-x difftastic-magit-diff=                    | Show the result of =git diff ARGS -- FILES= with =difftastic=. This is the main entry point for DWIM action, so it tries to guess revision or range.                                                                                          |
+|             | =M-x difftastic-magit-show=                    | Show the result of =git show ARG= with =difftastic=. It tries to guess =ARG=, and ask for it when can’t. When called with prefix argument it will ask for =ARG=.                                                                                  |
+|             | =M-x difftastic-magit-diff-buffer-file=        | Show =diff= for the blob or file visited in the current buffer with =difftastic=. When the buffer visits a blob, then show the respective commit. When the buffer visits a file, then show the differences between HEAD and the working tree. |
+|             | =M-x difftastic-forge-pullreq-show-diff=       | Show the result of =git diff BASE...HEAD= with =difftastic=. When buffer is a forge pull request buffer, of point is at a pull-request, then show diff for that pull request. Otherwise, ask for pull request branches to compare.            |
+|             | =M-x difftastic-forge-create-pulreq-show-diff= | Show =diff= for a new pull request. This has been designed to be used in forge-edit-post-hook.                                                                                                                                              |
+|             | =M-x difftastic-files=                         | Show the result of =difft FILE-A FILE-B=. When called with prefix argument it will ask for language to use, instead of relaying on difftastic’s detection mechanism.                                                                        |
+|             | =M-x difftastic-buffers=                       | Show the result of =difft BUFFER-A BUFFER-B=. Language is guessed based on buffers modes. When called with prefix argument it will ask for language to use.                                                                                 |
+|             | =M-x difftastic-file-bufer=                    | Show the result of =difft BUFFER BUFFER-FILE=. Language is guessed based on buffer mode. When called with prefix argument it will ask for language to use.                                                                                  |
+|             | =M-x difftastic-dired-diff=                    | Same as =dired-diff=, but with =difftastic-files= instead of the built-in =diff=.                                                                                                                                                               |
+|             | =M-x difftastic-git-diff-range=                | Transform =ARGS= for =difftastic= and show the result of =git diff ARGS REV-OR-RANGE -- FILES= with =difftastic=.                                                                                                                                 |
+|-------------+----------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ** Else Mode
 

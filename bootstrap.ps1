@@ -12,7 +12,6 @@ param (
     [switch]$deactivate_all      = $false,
 
     # Feature Switches
-    [switch]$conemu              = $false,
     [switch]$no_packages         = $false,
     [switch]$no_python           = $false,
     [switch]$no_python_update    = $false,
@@ -38,7 +37,6 @@ param (
 
     # Reversion Feature Switches: If set, the corresponding
     # feature switch gets reversed!
-    [switch]$rev_conemu              = $false,
     [switch]$rev_packages            = $false,
     [switch]$rev_python              = $false,
     [switch]$rev_python_update       = $false,
@@ -144,7 +142,6 @@ if ($help -or $h)
     echo ""
     echo "The following set of tools gets installed by this script:"
     echo ""
-    echo "      ConEmu       : An optional terminal for windows. See option '-conemu'."
     echo "      Java         : Java is needed for 'LanguageTool' and for 'PlantUML'. See options '-no_java' and '-java_version'."
     echo "      LanguageTool : This is a multi-lingual grammer and spell checker. See option '-no_langtool'."
     echo "      Msys2        : Unix environment for Windows. This is the backbone of the installation."
@@ -218,7 +215,6 @@ if ($help -or $h)
     echo "      -no_packages        : Do not install any MSYS2 packages. Mainly for development purpose." 
     echo "      -all_nerd_fonts     : Install all available nerd fonts. Otherwise only firacode, hack, and inconsolata nerd fonts gets installed."
     echo "      -no_npm             : Do not install the Node.js package, providing command npm."
-    echo "      -conemu             : Additionally install the ConEmu terminal."
     echo "    Python"
     echo "      -no_python          : Do not install Python."
     echo "      -python_use_latest  : Use the latest python version. Otherwise the version Python 3.11.9 is currently used."
@@ -274,7 +270,6 @@ if ($help -or $h)
     echo "      -force              : Additionally uninstall the virtual Python environment and Psimacs itself. Also needs option '-uninstall'."
     echo ""
     echo "    Feature Reversion     : If a '-rev_*' reversion switch is set, the corresponding feature switch is reversed!"
-    echo "      -rev_conemu             :  Reverses '-conemu'."
     echo "      -rev_packages           :  Reverses '-no_packages'."
     echo "      -rev_python             :  Reverses '-no_python'."
     echo "      -rev_python_update      :  Reverses '-no_python_update'."
@@ -299,8 +294,8 @@ if ($help -or $h)
     echo "Examples:"
     echo "      bootstrap.ps1 -help"
     echo "      bootstrap.ps1 -run"
-    echo "      bootstrap.ps1 -run -conemu -ucrt"
-    echo "      bootstrap.ps1 -run -conemu -mingw -no_packages -python 3.11.9 -java_version 21.35"
+    echo "      bootstrap.ps1 -run -ucrt"
+    echo "      bootstrap.ps1 -run -mingw -no_packages -python 3.11.9 -java_version 21.35"
     echo "      bootstrap.ps1 -run -mingw -all_nerd_fonts -python_use_latest -username \"Tobi Talbot\" -useremail \"tobi4242@gmail.com\" -calendarlatitude \"42.123\" -calendarlongitude \"2.987\" -calendarlocation \"Montreal, Canada\""
     echo "      bootstrap.ps1 -run -mingw -no_packages -no_java -no_langtool -no_sumatrapdf -no_pandoc -no_plantuml -no_privatefile -no_fonts_install -no_org_themes -no_content -python_requirements .\requirements.txt"
     echo "      bootstrap.ps1 -deactivate_all -run -all_whisper_releases -rev_whisper"
@@ -329,7 +324,6 @@ if ($help -or $h)
 # Handle '-deactivate_all' option
 #
 if ($deactivate_all) {
-    $conemu              = $false
     $no_packages         = $true
     $no_python           = $true
     $no_python_update    = $true
@@ -355,7 +349,6 @@ if ($deactivate_all) {
 #
 # Reverse Switches if requested
 #
-if ($rev_conemu            ) { $conemu              = -not $conemu              }
 if ($rev_packages          ) { $no_packages         = -not $no_packages         }
 if ($rev_python            ) { $no_python           = -not $no_python           }
 if ($rev_python_update     ) { $no_python_update    = -not $no_python_update    }
@@ -399,7 +392,6 @@ if ($state) {
     echo "  deactivate_all      = $deactivate_all"
     echo ""
     echo "Feature switches:"
-    echo "  conemu              = $conemu"
     echo "  no_packages         = $no_packages"
     echo "  no_python           = $no_python"
     echo "  no_python_update    = $no_python_update"
@@ -424,7 +416,6 @@ if ($state) {
     echo "  no_whisper_models   = $no_whisper_models"
     echo ""
     echo "Reversion feature switches"
-    echo "  rev_conemu          = $rev_conemu"
     echo "  rev_packages        = $rev_packages"
     echo "  rev_python          = $rev_python"
     echo "  rev_python_update   = $rev_python_update"
@@ -623,15 +614,12 @@ if ($uninstall)
 
     $shortcuts += "$Desktop\Psimacs MSYS2 MINGW 64-bit.lnk"
     $shortcuts += "$Desktop\Psimacs MSYS2 MINGW 64-bit.lnk"
-    $shortcuts += "$Desktop\Psimacs ConEmu MSYS2 MINGW 64-bit.lnk"
 
     $shortcuts += "$Desktop\Psimacs MSYS2 UCRT 64-bit.lnk"
     $shortcuts += "$Desktop\Psimacs MSYS2 UCRT 64-bit.lnk"
-    $shortcuts += "$Desktop\Psimacs ConEmu MSYS2 UCRT 64-bit.lnk"
 
     $shortcuts += "$Desktop\Psimacs MSYS2 CLANG 64-bit.lnk"
     $shortcuts += "$Desktop\Psimacs MSYS2 CLANG 64-bit.lnk"
-    $shortcuts += "$Desktop\Psimacs ConEmu MSYS2 CLANG 64-bit.lnk"
 
     $shortcuts += "$Desktop\Psimacs Server.lnk"
     $shortcuts += "$Desktop\Psimacs Client.lnk"
@@ -1245,6 +1233,8 @@ if (-not $no_packages )
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-fzf"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-meld3"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-zoxide"
+    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-difftastic"
+    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-difftastic-docs"
 
     #
     # Node.js and mermaid diagramm support
@@ -1334,90 +1324,6 @@ if (-not $no_reveal_js)
     }
 }
 
-#
-# Handle ConEmu on request
-#
-if ($conemu)
-{
-    echo "Installing ConEmu..."
-
-    $conemu_dir = "$psimacs\ConEmu"
-    $conemu_7z  = "conemu.7z"
-
-    if ( ! (Test-Path "$conemu_dir") )
-    {
-        try
-        {
-            $ProgressPreference = "silentlyContinue"
-
-            $githubLatestReleases = 'https://api.github.com/repos/Maximus5/ConEmu/releases/latest'
-
-            echo "$githubLatestReleases"
-
-            $githubLatestRelease = (((Invoke-WebRequest -Uri $gitHubLatestReleases -UseBasicParsing) | ConvertFrom-Json).assets.browser_download_url | select-string -Pattern '.7z').Line
-
-            echo "$githubLatestRelease"
-
-            Invoke-WebRequest -Uri $githubLatestRelease -UseBasicParsing -OutFile "$conemu_7z"
-            $ProgressPreference = 'Continue'
-        }
-        catch
-        {
-            echo "Downloading of ConEmu installer failed. Prematurely leaving script!"
-            Set-Location -Path "$PSScriptRoot"
-            return 
-        }
-    }
-
-    #
-    # Extract the ConEmu console
-    #
-    if ( Test-Path "$psimacs\$conemu_7z" -PathType Leaf )
-    {
-        echo "Extracting ConEmu archive "$psimacs\$conemu_7z" ..."
-
-        & $bash_exe --login -c "cd $(cygpath --mixed $psimacs); 7z x -oConEmu conemu.7z"
-
-        Remove-Item "$psimacs\$conemu_7z"
-    }
-
-    $conemu_cmd = "$conemu_dir\msys2ConEmu.cmd"
-
-    if (! (Test-Path "$conemu_cmd" -PathType Leaf) )
-    {
-        echo "Writing command script $conemu_cmd ..."
-
-        "@echo off"                                   | out-file -filepath $conemu_cmd -encoding ascii -width 200 
-        ""                                            | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "set `"PATH=$msys64_bin;%PATH%`""             | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "set CHERE_INVOKING=1"                        | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "set MSYSTEM=${msys_env_name}64"              | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "set MSYS2_PATH_TYPE=inherit"                 | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        ""                                            | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "set `"CONTITLE=MinGW ${msys_env_name} x64`"" | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        ""                                            | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-        "start `"%CONTITLE%`" $conemu_dir\ConEmu64.exe /Here /Icon `"$msys64\$msys_env_icon`" /cmd  `"$bash_exe`" --login -i" | out-file -filepath $conemu_cmd -encoding ascii -width 200 -append
-    }
-
-    $Shell   = New-Object -comObject WScript.Shell
-    $Target  = "$conemu_cmd"
-    $Icon    = "$msys64\$msys_env_icon"
-    $Dest    = $Shell.SpecialFolders("Desktop")
-    $Dest    = "$Dest\Psimacs ConEmu MSYS2 ${msys_env_name} 64-bit.lnk"
-
-    if (! (Test-Path "$Dest" -PathType Leaf) )
-    {
-        echo "Creating MSYS2 ConEmu ${msys_env_name} 64-bit Dektop Shortcut..."
-
-        $Shortcut = $Shell.CreateShortcut($Dest)
-        $Shortcut.WindowStyle      = 1
-        $Shortcut.IconLocation     = $Icon
-        $Shortcut.TargetPath       = $Target
-        $Shortcut.WorkingDirectory = $env:HOME
-        $ShortCut.Description      = "MSYS2 ConEmu Shell for Psimacs on ${msys_env_name} 64-bit"
-        $Shortcut.Save()
-    }
-}
 
 #
 # Install Python if requested
@@ -1515,7 +1421,7 @@ if (-not $no_python)
     {
         $python_exe = "$psimacs\$python_dir\python.exe"
 
-        & $python_exe -m venv $python_venv_dir/venv
+        & $python_exe -m venv $python_venv_dir/.venv
     }
 
     #
@@ -1546,8 +1452,8 @@ if (-not $no_python)
         '$workPath=$projectPath\work'                             | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         '$env:MSYS2_ENV='+"$msys_env_arg"                         | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
-        '$env:EMACS_PYTHON=$projectPath\venv'                     | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
-        '$env:VIRTUAL_ENV=$projectPath\venv'                      | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
+        '$env:EMACS_PYTHON=$projectPath\.venv'                    | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
+        '$env:VIRTUAL_ENV=$projectPath\.venv'                     | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         '$env:PYTHONHOME=""'                                      | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         '$env:PYDEVD_DISABLE_FILE_VALIDATION = 1'                 | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
@@ -1559,7 +1465,7 @@ if (-not $no_python)
         ''                                                        | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         'Set-Location -Path "$workPath"'                          | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
-        'Invoke-CmdScript $projectPath\venv\Scripts\activate.bat' | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
+        'Invoke-CmdScript $projectPath\.venv\Scripts\activate.bat' | out-file -filepath $activate_0_ps1 -encoding ascii -width 200 -append
 
         Copy-Item $activate_0_ps1 -Destination $env:HOME
     }
@@ -1572,21 +1478,21 @@ if (-not $no_python)
         "export projectPath=$python_venv_dir_unix"                | out-file -filepath $activate_0_bash -encoding ascii -width 200 
         'export workPath=$projectPath/work'                       | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        'source $projectPath/venv/Scripts/activate'               | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        'source $(cygpath -u $projectPath/.venv/Scripts/activate)'| out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'if [[ "$VIRTUAL_ENV_PROMPT" != "" ]]; then'              | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         '    PS1="${VIRTUAL_ENV_PROMPT}${PS1:-}"'                 | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'fi'                                                      | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        'PATH="$(cygpath -u $PATH)"'                              | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        'export PATH'                                             | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         "export MSYS2_ENV=$msys_env_arg"                          | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        'export EMACS_PYTHON=$projectPath/venv'                   | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        'export VIRTUAL_ENV=$projectPath/venv'                    | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        'export EMACS_PYTHON=$projectPath/.venv'                  | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        'export VIRTUAL_ENV=$projectPath/.venv'                   | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'export PYTHONHOME='                                      | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
-        ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'export PYDEVD_DISABLE_FILE_VALIDATION=1'                 | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        'hash -r'                                                 | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
+        'PATH="$(cygpath -u -p "$PATH")"'                         | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'if [ ! -d $workPath ]'                                   | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
         'then'                                                    | out-file -filepath $activate_0_bash -encoding ascii -width 200 -append
@@ -1609,8 +1515,8 @@ if (-not $no_python)
         'set workPath=%projectPath%\work'                         | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         "set MSYS2_ENV=$msys_env_arg"                             | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
-        'set EMACS_PYTHON=%projectPath%\venv'                     | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
-        'set VIRTUAL_ENV=%projectPath%\venv'                      | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
+        'set EMACS_PYTHON=%projectPath%\.venv'                     | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
+        'set VIRTUAL_ENV=%projectPath%\.venv'                      | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         'set PYTHONHOME='                                         | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         'set PYDEVD_DISABLE_FILE_VALIDATION=1'                    | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
@@ -1619,7 +1525,7 @@ if (-not $no_python)
         ''                                                        | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         'cd /D %workPath%'                                        | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
-        'start %projectPath%\venv\Scripts\activate.bat'           | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
+        'start %projectPath%\.venv\Scripts\activate.bat'           | out-file -filepath $activate_0_bat -encoding ascii -width 200 -append
 
         Copy-Item $activate_0_bat -Destination $env:HOME
     }
@@ -1632,7 +1538,7 @@ if (-not $no_python)
         "export projectPath=$python_venv_dir_unix"                | out-file -filepath $ipython_0_bash -encoding ascii -width 200 
         'export workPath=$projectPath/work'                       | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
-        'source $projectPath/venv/Scripts/activate'               | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        'source $(cygpath -u $projectPath/.venv/Scripts/activate)'| out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         'if [[ "$VIRTUAL_ENV_PROMPT" != "" ]]; then'              | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         '    PS1="${VIRTUAL_ENV_PROMPT}${PS1:-}"'                 | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
@@ -1642,11 +1548,14 @@ if (-not $no_python)
         'export PATH'                                             | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         "export MSYS2_ENV=$msys_env_arg"                          | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
-        'export EMACS_PYTHON=$projectPath/venv'                   | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
-        'export VIRTUAL_ENV=$projectPath/venv'                    | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        'export EMACS_PYTHON=$projectPath/.venv'                  | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        'export VIRTUAL_ENV=$projectPath/.venv'                   | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         'export PYTHONHOME='                                      | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
-        ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         'export PYDEVD_DISABLE_FILE_VALIDATION=1'                 | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        'hash -r'                                                 | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
+        'PATH="$(cygpath -u -p "$PATH")"'                         | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         ''                                                        | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         'if [ ! -d $workPath ]'                                   | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
         'then'                                                    | out-file -filepath $ipython_0_bash -encoding ascii -width 200 -append
@@ -1675,8 +1584,8 @@ if (-not $no_python)
         'mkdir %workPath% 2> NUL'                                     | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
         ''                                                            | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
         "set MSYS2_ENV=$msys_env_arg"                                 | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
-        'set EMACS_PYTHON=%projectPath%\venv'                         | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
-        'set VIRTUAL_ENV=%projectPath%\venv'                          | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
+        'set EMACS_PYTHON=%projectPath%\.venv'                         | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
+        'set VIRTUAL_ENV=%projectPath%\.venv'                          | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
         'set PYTHONHOME='                                             | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
         ''                                                            | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
         'net use LPT3: "\\127.0.0.1\EPSON ET-4750 Series"'            | out-file -filepath $psimacs_0_cmd -encoding ascii -width 200 -append
@@ -1702,8 +1611,8 @@ if (-not $no_python)
         'mkdir %workPath% 2> NUL'                                                  | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
         ''                                                                         | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
         "set MSYS2_ENV=$msys_env_arg"                                              | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
-        'set EMACS_PYTHON=%projectPath%\venv'                                      | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
-        'set VIRTUAL_ENV=%projectPath%\venv'                                       | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
+        'set EMACS_PYTHON=%projectPath%\.venv'                                      | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
+        'set VIRTUAL_ENV=%projectPath%\.venv'                                       | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
         'set PYTHONHOME='                                                          | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
         ''                                                                         | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
         'net use LPT3: "\\127.0.0.1\EPSON ET-4750 Series"'                         | out-file -filepath $psimacs_0_dbg_cmd -encoding ascii -width 200 -append
@@ -2003,119 +1912,121 @@ if (! (Test-Path $init_el -PathType Leaf) )
         & $bash_exe --login -c "cd $(cygpath --mixed $psimacs); git clone $else_grammar_compiler_url ELSE-grammar-compiler"
     }
 
-    if (! (Test-Path "$psimacs_0_cmd" -PathType Leaf) )
-    {
-        $psimacs_cmd = "$psimacs\psimacs.cmd"
-
-        if (! (Test-Path "$psimacs_cmd" -PathType Leaf) )
+    if (-not [string]::IsNullOrWhiteSpace($psimacs_0_cmd)) {
+        if (! (Test-Path "$psimacs_0_cmd" -PathType Leaf) )
         {
-            echo "Writing command script $psimacs_cmd ..."
+            $psimacs_cmd = "$psimacs\psimacs.cmd"
 
-            '@echo off'                                                   | out-file -filepath $psimacs_cmd -encoding ascii -width 200 
-            ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            'set projectPath=%HOME%'                                      | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            'set workPath=%HOME%'                                         | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            "set MSYS2_ENV=$msys_env_arg"                                 | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            'set PYDEVD_DISABLE_FILE_VALIDATION=1'                        | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            'net use LPT3: "\\127.0.0.1\EPSON ET-4750 Series"'            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            'cd %HOME%'                                                   | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
-            "$msys_env_bin\runemacs.exe -init-directory $psimacs\psimacs" | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+            if (! (Test-Path "$psimacs_cmd" -PathType Leaf) )
+            {
+                echo "Writing command script $psimacs_cmd ..."
+
+                '@echo off'                                                   | out-file -filepath $psimacs_cmd -encoding ascii -width 200 
+                ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                'set projectPath=%HOME%'                                      | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                'set workPath=%HOME%'                                         | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                "set MSYS2_ENV=$msys_env_arg"                                 | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                'set PYDEVD_DISABLE_FILE_VALIDATION=1'                        | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                'net use LPT3: "\\127.0.0.1\EPSON ET-4750 Series"'            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                ''                                                            | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                'cd %HOME%'                                                   | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+                "$msys_env_bin\runemacs.exe -init-directory $psimacs\psimacs" | out-file -filepath $psimacs_cmd -encoding ascii -width 200 -append
+            }
+
+            $emacs = "$psimacs_cmd"
         }
+        else
+        {
+            $emacs = "$psimacs_0_cmd"
+        }
+        
+        $emacs_ico  = "$psimacs\psimacs\psi.ico"
 
-        $emacs = "$psimacs_cmd"
-    }
-    else
-    {
-        $emacs = "$psimacs_0_cmd"
-    }
-    
-    $emacs_ico  = "$psimacs\psimacs\psi.ico"
+        $client     = "$msys_env_bin\emacsclientw.exe"
+        $client_ico = "$psimacs\psimacs\psi-cli.ico"
 
-    $client     = "$msys_env_bin\emacsclientw.exe"
-    $client_ico = "$psimacs\psimacs\psi-cli.ico"
+        $Shell   = New-Object -comObject WScript.Shell
 
-    $Shell   = New-Object -comObject WScript.Shell
-
-    $Target  = "$emacs"
-    $Icon    = "$emacs_ico"
-    $Dest    = $Shell.SpecialFolders("Desktop")
-    $Dest    = "$Dest\Psimacs Server.lnk"
-
-    if (! (Test-Path "$Dest" -PathType Leaf) )
-    {
-        echo "Psimacs Server Shortcut..."
-
-        $Shortcut = $Shell.CreateShortcut($Dest)
-        $Shortcut.WindowStyle      = 1
-        $Shortcut.IconLocation     = $Icon
-        $Shortcut.TargetPath       = $Target
-        $Shortcut.WorkingDirectory = $env:HOME
-        $ShortCut.Description      = "Psimacs Server"
-        $Shortcut.Save()
-    }
-
-    $Target  = "$client"
-    $Icon    = "$client_ico"
-    #$Args    = "-n -F `"'((visibility . t) (auto-raise . t))`" -a `"$emacs -init-directory $psimacs/psimacs`""
-    $Args    = "-n -F `"'((visibility . t) (auto-raise . t))`" -a $emacs -c"
-    $Dest    = $Shell.SpecialFolders("Desktop")
-    $Dest    = "$Dest\Psimacs Client.lnk"
-
-    if (! (Test-Path "$Dest" -PathType Leaf) )
-    {
-        echo "Psimacs Client Shortcut..."
-
-        $Shortcut = $Shell.CreateShortcut($Dest)
-        $Shortcut.WindowStyle      = 1
-        $Shortcut.IconLocation     = $Icon
-        $Shortcut.TargetPath       = $Target
-        $Shortcut.Arguments        = $Args
-        $Shortcut.WorkingDirectory = $env:HOME
-        $ShortCut.Description      = "Psimacs Client"
-        $Shortcut.Save()
-    }
-
-    if (-not $no_psimacsdocu)
-    {
+        $Target  = "$emacs"
         $Icon    = "$emacs_ico"
-        $Desk    = $Shell.SpecialFolders("Desktop")
-
-        $Target  = "$psimacs\psimacs\docs\init.html"
-        $Dest    = "$Desk\Psimacs Documentation.lnk"
-        $Desc    = "Psimacs Documentation"
+        $Dest    = $Shell.SpecialFolders("Desktop")
+        $Dest    = "$Dest\Psimacs Server.lnk"
 
         if (! (Test-Path "$Dest" -PathType Leaf) )
         {
-            echo "Psimacs Documentation Shortcut..."
+            echo "Psimacs Server Shortcut..."
 
             $Shortcut = $Shell.CreateShortcut($Dest)
             $Shortcut.WindowStyle      = 1
             $Shortcut.IconLocation     = $Icon
             $Shortcut.TargetPath       = $Target
             $Shortcut.WorkingDirectory = $env:HOME
-            $ShortCut.Description      = $Desc
+            $ShortCut.Description      = "Psimacs Server"
             $Shortcut.Save()
         }
 
-        $Target  = "$psimacs\psimacs\docs\keybindings.html"
-        $Dest    = "$Desk\Psimacs Key Bindings.lnk"
-        $Desc    = "Psimacs Key Bindings"
+        $Target  = "$client"
+        $Icon    = "$client_ico"
+        #$Args    = "-n -F `"'((visibility . t) (auto-raise . t))`" -a `"$emacs -init-directory $psimacs/psimacs`""
+        $Args    = "-n -F `"'((visibility . t) (auto-raise . t))`" -a $emacs -c"
+        $Dest    = $Shell.SpecialFolders("Desktop")
+        $Dest    = "$Dest\Psimacs Client.lnk"
 
         if (! (Test-Path "$Dest" -PathType Leaf) )
         {
-            echo "Psimacs Documentation Shortcut..."
+            echo "Psimacs Client Shortcut..."
 
             $Shortcut = $Shell.CreateShortcut($Dest)
             $Shortcut.WindowStyle      = 1
             $Shortcut.IconLocation     = $Icon
             $Shortcut.TargetPath       = $Target
+            $Shortcut.Arguments        = $Args
             $Shortcut.WorkingDirectory = $env:HOME
-            $ShortCut.Description      = $Desc
+            $ShortCut.Description      = "Psimacs Client"
             $Shortcut.Save()
+        }
+
+        if (-not $no_psimacsdocu)
+        {
+            $Icon    = "$emacs_ico"
+            $Desk    = $Shell.SpecialFolders("Desktop")
+
+            $Target  = "$psimacs\psimacs\docs\init.html"
+            $Dest    = "$Desk\Psimacs Documentation.lnk"
+            $Desc    = "Psimacs Documentation"
+
+            if (! (Test-Path "$Dest" -PathType Leaf) )
+            {
+                echo "Psimacs Documentation Shortcut..."
+
+                $Shortcut = $Shell.CreateShortcut($Dest)
+                $Shortcut.WindowStyle      = 1
+                $Shortcut.IconLocation     = $Icon
+                $Shortcut.TargetPath       = $Target
+                $Shortcut.WorkingDirectory = $env:HOME
+                $ShortCut.Description      = $Desc
+                $Shortcut.Save()
+            }
+
+            $Target  = "$psimacs\psimacs\docs\keybindings.html"
+            $Dest    = "$Desk\Psimacs Key Bindings.lnk"
+            $Desc    = "Psimacs Key Bindings"
+
+            if (! (Test-Path "$Dest" -PathType Leaf) )
+            {
+                echo "Psimacs Documentation Shortcut..."
+
+                $Shortcut = $Shell.CreateShortcut($Dest)
+                $Shortcut.WindowStyle      = 1
+                $Shortcut.IconLocation     = $Icon
+                $Shortcut.TargetPath       = $Target
+                $Shortcut.WorkingDirectory = $env:HOME
+                $ShortCut.Description      = $Desc
+                $Shortcut.Save()
+            }
         }
     }
 }
