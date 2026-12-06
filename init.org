@@ -16248,9 +16248,65 @@ References:
 
     (require 'gptel-integrations)
 
+    (defvar psimacs/config/gptel-chat-dir (psimacs/file-system/concat-directory psimacs/config/roam-notes-dir "gptel")
+      "Directory in which to store gptel chat sessions.")
+
+    (defun psimacs/gptel/assign-default-filename ()
+        "Save dissociated gptel chat buffers to `psimacs/config/gptel-chat-dir' with a datetime prefix.
+Call `save-buffer' with a prefix argument (C-u C-x C-s) to choose a path manually."
+       (unless (or (buffer-file-name) current-prefix-arg)
+           (make-directory psimacs/config/gptel-chat-dir t)
+           (let* ((timestamp (format-time-string "%Y-%m-%d-%H-%M-%S-"))
+                  ;; Sanitize buffer name (e.g., "*ChatGPT*" -> "ChatGPT") or use a static default
+                  (default-name (replace-regexp-in-string
+                            "[^a-zA-Z0-9_-]" ""
+                            (replace-regexp-in-string " " "-" (buffer-name))))
+                  (ext (pcase major-mode
+                      ('org-mode ".org")
+                      ('markdown-mode ".md")
+                      (_ ".txt"))))
+             (setq buffer-file-name (file-name-concat psimacs/config/gptel-chat-dir (concat timestamp default-name ext)))
+             (rename-buffer (file-name-nondirectory buffer-file-name) t)
+           )
+       )
+    )
+
+    (defun psimacs/gptel/open-last-session ()
+      "Opens the last gptel chat session"
+      (interactive)
+      (let ((files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'")))
+        (find-file (car (last files)))
+        (gptel-mode 1)
+      )
+    )
+
+    (defun psimacs/gptel/view-last-session ()
+      "Opens the last gptel chat session"
+      (interactive)
+      (let ((files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'")))
+        (find-file-read-only (car (last files)))
+      )
+    )
+
+    (defun psimacs/config/gptel-auto-save (_beg _end)
+      "Save the current gptel chat buffer automatically."
+      (when (bound-and-true-p gptel-mode)
+        (save-buffer)
+      )
+    )
+
+    (defun psimacs/config/gptel-setup-auto-save ()
+        (add-hook 'before-save-hook #'psimacs/gptel/assign-default-filename nil 'local)
+    )
+
+    (add-hook 'gptel-post-response-functions #'psimacs/config/gptel-auto-save)
+
   :hook
     (gptel-mode . gptel-highlight-mode)
     (gptel-mode . (lambda() (org-indent-mode -1)))
+    (gptel-mode . visual-line-mode)
+    (gptel-mode . visual-wrap-prefix-mode)
+    (gptel-mode . psimacs/config/gptel-setup-auto-save)
 
   :bind (
          :map psimacs/config/global-key-map/common
