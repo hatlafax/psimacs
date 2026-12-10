@@ -3816,21 +3816,20 @@ your calendar.
 ;;
 ;; Diary files
 ;;
-(defcustom psimacs/config/org-capture-coding-diary-file "DiaryCoding.org"
+(defcustom psimacs/config/org-capture-coding-diary-file "coding.org"
     "The diary file for capturing coding points."
   :group 'org-capture
   :type 'string)
 
 (defcustom psimacs/config/org-capture-coding-diary-files
     '(
-        "Diary.org"
-        "DiaryCpp.org"
-        "DiaryJavascript.org"
-        "DiaryEmacs.org"
-        "DiaryLaTeX.org"
-        "DiaryNodejs.org"
-        "DiaryOrg.org"
-        "DiaryPython.org"
+        "diary.org"
+        "tasks.org"
+        "projects.org"
+        "coding.org"
+        "pg50.org"
+        "fcs.org"
+        "scheidt&bachmann.org"
     )
     "The list of supported diary files for capturing coding points."
   :group 'org-capture
@@ -21999,6 +21998,41 @@ Configuration settings for [[https://orgmode.org/worg/org-contrib/babel/intro.ht
 
 Setup of the [[https://orgmode.org/manual/Agenda-Views.html][org agenda views]].
 
+The =org-agenda= workflow acts as a dynamic dashboard that collects scattered ~TODO~ items, scheduled tasks, and deadlines
+from your configured Org files into a single actionable view. Instead of maintaining a separate to-do list, you keep
+tasks right alongside your project notes and let org-agenda surface what needs attention today.
+
+The Core Workflow Loop:
+
+A clean =org-agenda= setup follows a continuous four-step cycle inspired by /Getting Things Done (GTD)/.
+1. Capture everything immediately. Use standard =org-capture= (=H-x c=) to dump tasks, ideas, and reminders into a single =diary.org=
+   file without interrupting your work.
+2. Clarify and organize (Refile). Once a day, open =diary.org= and process each item. Turn vague notes into clear ~TODO~ actions,
+   add tags (like ~:work:~ or ~:errands:~), and move them to their proper project file using =org-refile= (=C-c C-w=).
+3. Schedule and set deadlines. Assign dates only when necessary so your daily view stays realistic. Use =org-schedule= (=C-c C-s=)
+   for the day you plan to start working on a task, and =org-deadline= (=C-c C-d=) for hard due dates that warn you in advance.
+4. Execute from the agenda buffer. Open =org-agenda= (=H-x a=) each morning and press =a= for the daily/weekly view or =t= for all
+   open ~TODOs~. Work directly from this buffer—press =t= on a line to cycle its state to ~DONE~, =C-c C-s= to reschedule it, or =RET=
+   to jump straight to the underlying note.
+
+How to Use org-agenda Correctly:
+
+Many users abandon =org-agenda= because their daily view gets cluttered or sluggish. Follow these rules to keep
+it fast and reliable:
+
+- Keep =org-agenda-files= small and focused. Point =org-agenda-files= only to active task and project files (such as =diary.org=,
+  =tasks.org=, and =projects.org=). Never point it at your entire notes or Org-roam folder.
+- Do not schedule every single task. If you schedule 20 tasks for today, you will constantly roll unfinished items forward
+  and ignore the list. Only schedule tasks that truly must happen on a specific day; leave everything else as an unscheduled
+  ~TODO~ or ~NEXT~ action that you pull from when you have free time.
+- Distinguish ~SCHEDULED~ from ~DEADLINE~. In Org mode, ~SCHEDULED~ means "when I intend to start this," not "when it is due."
+  If you put a due date in ~SCHEDULED~, you will not see it on your agenda until the exact day it is due.
+- Archive completed projects regularly. When a project or top-level task is finished, run =org-archive-subtree= (=C-c $=) to move
+  it to an _archive file. This keeps your active files short and ensures =org-agenda= loads instantaneously.
+
+
+
+
 #+begin_src emacs-lisp :tangle config/init-major-modes-org-mode.el :var file-description="Major Modes - org-mode setup"
 ;;
 ;; Agenda setup
@@ -22274,9 +22308,9 @@ Once information is in the system, it may need to be moved around. Org provides 
                     (log-time-template   "** %U - %^{Activity} :Time:")
 
                     (code-diary-file     (concat psimacs/config/agenda-dir psimacs/config/org-capture-coding-diary-file))
-                    (diary-file          (concat psimacs/config/agenda-dir "Diary.org"))
-                    (journal-file        (concat psimacs/config/agenda-dir "Journal.org"))
-                    (time-log-file       (concat psimacs/config/agenda-dir "TimeLog.org"))
+                    (diary-file          (concat psimacs/config/agenda-dir "diary.org"))
+                    (journal-file        (concat psimacs/config/agenda-dir "journal.org"))
+                    (time-log-file       (concat psimacs/config/agenda-dir "time-log.org"))
                 )
 
                 (setq org-capture-templates
@@ -24645,6 +24679,32 @@ By linking notes in a non-hierarchical way, one can make connections between top
 them without going through the hassle of creating a hierarchical tag system where
 it’s never clear if a note should belong to tag *A* or its parent *B*, etc.
 
+- *Org-roam-dailies*
+
+  The =org-roam-dailies-= commands provide a chronological journal and daily scratchpad inside your
+  Org-roam knowledge base, automatically creating one file per day (such as ~daily/2026-12-09.org~).
+
+  While standard Org-roam organizes notes by /topic/, dailies act as a friction-free /daily diary/ where
+  you log thoughts, meeting notes, and quick tasks before linking or refiling them.
+
+  The commands split into two main groups: *capturing* (appending a new entry via a template) and *visiting*
+  (opening the daily file directly).
+
+  - *The Intended Workflow*
+
+    The daily note acts as a temporal hub that connects fleeting daily events to your permanent Zettelkasten
+    notes.
+    - Rapid capture without context switching. Instead of stopping to decide where a new thought belongs,
+      run =org-roam-dailies-capture-today=. Dump raw notes, stand-up logs, or fleeting ideas into today's file.
+
+    - Link to permanent nodes inline. As you type in your daily note, use =org-roam-node-insert= to link to
+      people, projects, or concepts. Those topics automatically display your dated daily entry in their backlinks
+      buffer.
+
+    - Review and distill. At the end of the day or week, use =org-roam-dailies-goto-previous-note= to review past
+      entries. Promote valuable insights into standalone permanent notes =using org-roam-extract-subtree= or
+      =org-roam-refile=.
+
 References:
 - [[https://hugocisneros.com/blog/my-org-roam-notes-workflow/][My Org Roam Notes Workflow - Hugo Cisneros]]
 - [[https://seds.nl/notes/ox_hugo_export_all_roam_to_hugo/][Ox-hugo export all roam to Hugo]]
@@ -24662,55 +24722,57 @@ Brains:
 - [[https://braindump.jethro.dev/][Jethro's Braindump]]
 - [[https://braindump.badykov.com/about/][Ayrat's Braindump]]
 
-
 #+attr_html: :class styledtable1
-| Key binding | Command                                            | Description                                                                  |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n A=     | =M-x psimacs/org-roam/refresh-agenda-list=           | Let be the org-agenda files the ones that have tag <Project>.                |
-| =C-c n D=     | =M-x deft=                                           | Switch to *Deft* buffer and load files.                                        |
-| =C-c n R=     | =M-x org-roam-node-random=                           | Find and open a random Org-roam node.                                        |
-| =C-c n c=     | =M-x org-roam-capture=                               | Launches an ‘org-capture’ process for a new or existing node.                |
-| =C-c n f=     | =M-x org-roam-node-find=                             | Find and open an Org-roam node by its title or alias.                        |
-| =C-c n o=     | =M-x org-id-get-create=                              | Create an ID for the current entry and return it.                            |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n i i=   | =M-x org-roam-node-insert=                           | Find an Org-roam node and insert (where the point is) an "id:" link to it.   |
-| =C-c n i D=   | =M-x psimacs/org-roam/node-insert-immediate-default= | Immediate node insertion using the default capture template.                 |
-| =C-c n i I=   | =M-x psimacs/org-roam/node-insert-immediate=         | Immediate node insertion but let you choose the capture template.            |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n p f=   | =M-x psimacs/org-roam/find-project=                  | Find org roam node files which have tag <Project>.                           |
-| =C-c n p n=   | =M-x psimacs/org-roam/project-capture-note=          | Select or create project node and capture note.                              |
-| =C-c n p r=   | =M-x psimacs/org-roam/project-capture-reference=     | Select or create project node and capture reference.                         |
-| =C-c n p s=   | =M-x psimacs/org-roam/project-capture-resource=      | Select or create project node and capture resource.                          |
-| =C-c n p t=   | =M-x psimacs/org-roam/project-capture-task=          | Select or create project node and capture task.                              |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n x i=   | =M-x psimacs/org-roam/capture-inbox=                 | Create a inbox capture node.                                                 |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n r f=   | =M-x org-roam-ref-find=                              | Find and open an Org-roam node that’s dedicated to a specific ref.           |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n a a=   | =M-x org-roam-alias-add=                             | Add ALIAS to the node at point.                                              |
-| =C-c n a r=   | =M-x org-roam-ref-add=                               | Add REF to the node at point.                                                |
-| =C-c n a t=   | =M-x org-roam-tag-add=                               | Add TAGS to the node at point.                                               |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n g g=   | =M-x org-roam-graph=                                 | Build and possibly display a graph for NODE.                                 |
-| =C-c n g u=   | =M-x org-roam-ui-mode=                               | Enable org-roam-ui.                                                          |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n b d=   | =M-x org-roam-buffer-display-dedicated=              | Launch NODE dedicated Org-roam buffer.                                       |
-| =C-c n b t=   | =M-x org-roam-buffer-toggle=                         | Toggle display of the persistent ‘org-roam-buffer’.                          |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n d f=   | =M-x org-roam-dailies-find-directory=                | Find and open ‘org-roam-dailies-directory’.                                  |
-| =C-c n d c=   | =M-x org-roam-dailies-goto-date=                     | Find the daily-note for a date using the calendar, creating it if necessary. |
-| =C-c n d C=   | =M-x org-roam-dailies-capture-date=                  | Create an entry in the daily-note for a date using the calendar.             |
-| =C-c n d d=   | =M-x org-roam-dailies-goto-today=                    | Find the daily-note for today, creating it if necessary.                     |
-| =C-c n d D=   | =M-x org-roam-dailies-capture-today=                 | Create an entry in the daily-note for today.                                 |
-| =C-c n d n=   | =M-x org-roam-dailies-goto-next-note=                | Find next daily-note.                                                        |
-| =C-c n d p=   | =M-x org-roam-dailies-goto-previous-note=            | Find previous daily-note.                                                    |
-| =C-c n d t=   | =M-x org-roam-dailies-goto-tomorrow=                 | Find the daily-note for tomorrow, creating it if necessary.                  |
-| =C-c n d T=   | =M-x org-roam-dailies-capture-tomorrow=              | Create an entry in the daily-note for tomorrow.                              |
-| =C-c n d y=   | =M-x org-roam-dailies-goto-yesterday=                | Find the daily-note for yesterday, creating it if necessary.                 |
-| =C-c n d Y=   | =M-x org-roam-dailies-capture-yesterday=             | Create an entry in the daily-note for yesteday.                              |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n TAB=   | =M-x psimacs/org/roam-screenshots=                   | Move screenshot images to org roam image directory.                          |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
+| Key binding | Command                                            | Description                                                                                              |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n A=     | =M-x psimacs/org-roam/refresh-agenda-list=           | Let be the org-agenda files the ones that have tag <Project>.                                            |
+| =C-c n D=     | =M-x deft=                                           | Switch to *Deft* buffer and load files.                                                                    |
+| =C-c n R=     | =M-x org-roam-node-random=                           | Find and open a random Org-roam node.                                                                    |
+| =C-c n c=     | =M-x org-roam-capture=                               | Launches an ‘org-capture’ process for a new or existing node.                                            |
+| =C-c n f=     | =M-x org-roam-node-find=                             | Find and open an Org-roam node by its title or alias.                                                    |
+| =C-c n o=     | =M-x org-id-get-create=                              | Create an ID for the current entry and return it.                                                        |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n i i=   | =M-x org-roam-node-insert=                           | Find an Org-roam node and insert (where the point is) an "id:" link to it.                               |
+| =C-c n i D=   | =M-x psimacs/org-roam/node-insert-immediate-default= | Immediate node insertion using the default capture template.                                             |
+| =C-c n i I=   | =M-x psimacs/org-roam/node-insert-immediate=         | Immediate node insertion but let you choose the capture template.                                        |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n p f=   | =M-x psimacs/org-roam/find-project=                  | Find org roam node files which have tag <Project>.                                                       |
+| =C-c n p n=   | =M-x psimacs/org-roam/project-capture-note=          | Select or create project node and capture note.                                                          |
+| =C-c n p r=   | =M-x psimacs/org-roam/project-capture-reference=     | Select or create project node and capture reference.                                                     |
+| =C-c n p s=   | =M-x psimacs/org-roam/project-capture-resource=      | Select or create project node and capture resource.                                                      |
+| =C-c n p t=   | =M-x psimacs/org-roam/project-capture-task=          | Select or create project node and capture task.                                                          |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n x i=   | =M-x psimacs/org-roam/capture-inbox=                 | Create a inbox capture node.                                                                             |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n r f=   | =M-x org-roam-ref-find=                              | Find and open an Org-roam node that’s dedicated to a specific ref.                                       |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n a a=   | =M-x org-roam-alias-add=                             | Add ALIAS to the node at point.                                                                          |
+| =C-c n a r=   | =M-x org-roam-ref-add=                               | Add REF to the node at point.                                                                            |
+| =C-c n a t=   | =M-x org-roam-tag-add=                               | Add TAGS to the node at point.                                                                           |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n g g=   | =M-x org-roam-graph=                                 | Build and possibly display a graph for NODE.                                                             |
+| =C-c n g u=   | =M-x org-roam-ui-mode=                               | Enable org-roam-ui.                                                                                      |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n b d=   | =M-x org-roam-buffer-display-dedicated=              | Launch NODE dedicated Org-roam buffer.                                                                   |
+| =C-c n b t=   | =M-x org-roam-buffer-toggle=                         | Toggle display of the persistent ‘org-roam-buffer’.                                                      |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n d f=   | =M-x org-roam-dailies-find-directory=                | Find and open ‘org-roam-dailies-directory’.                                                              |
+| =C-c n d c=   | =M-x org-roam-dailies-goto-date=                     | Find the daily-note for a date using the calendar, creating it if necessary.                             |
+| =C-c n d d=   | =M-x org-roam-dailies-goto-today=                    | Find the daily-note for today, creating it if necessary.                                                 |
+| =C-c n d t=   | =M-x org-roam-dailies-goto-tomorrow=                 | Find the daily-note for tomorrow, creating it if necessary.                                              |
+| =C-c n d y=   | =M-x org-roam-dailies-goto-yesterday=                | Find the daily-note for yesterday, creating it if necessary.                                             |
+| =C-c n d n=   | =M-x org-roam-dailies-goto-next-note=                | Find next daily-note.                                                                                    |
+| =C-c n d p=   | =M-x org-roam-dailies-goto-previous-note=            | Find previous daily-note.                                                                                |
+| =C-c n d C=   | =M-x org-roam-dailies-capture-date=                  | Create an entry in the daily-note for a date using the calendar.                                         |
+| =C-c n d D=   | =M-x org-roam-dailies-capture-today=                 | Create an entry in the daily-note for today.                                                             |
+| =C-c n d T=   | =M-x org-roam-dailies-capture-tomorrow=              | Create an entry in the daily-note for tomorrow.                                                          |
+| =C-c n d Y=   | =M-x org-roam-dailies-capture-yesterday=             | Create an entry in the daily-note for yesteday.                                                          |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n TAB=   | =M-x psimacs/org/roam-screenshots=                   | Move screenshot images to org roam image directory.                                                      |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+|             | =M-x org-roam-refile=                                | Refile node at point to an org-roam NODE. If region is active, then use it instead of the node at point. |
+|             | =M-x org-roam-extract-subtree=                       | Convert current subtree at point to a node, and extract it into a new file.                              |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
 
 #+begin_src emacs-lisp :tangle config/init-major-modes-org-roam.el :var file-description="Major Modes - org-roam setup"
 ;;

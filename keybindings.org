@@ -4155,6 +4155,32 @@ By linking notes in a non-hierarchical way, one can make connections between top
 them without going through the hassle of creating a hierarchical tag system where
 it’s never clear if a note should belong to tag *A* or its parent *B*, etc.
 
+- *Org-roam-dailies*
+
+  The =org-roam-dailies-= commands provide a chronological journal and daily scratchpad inside your
+  Org-roam knowledge base, automatically creating one file per day (such as ~daily/2026-12-09.org~).
+
+  While standard Org-roam organizes notes by /topic/, dailies act as a friction-free /daily inbox/ where
+  you log thoughts, meeting notes, and quick tasks before linking or refiling them.
+
+  The commands split into two main groups: *capturing* (appending a new entry via a template) and *visiting*
+  (opening the daily file directly).
+
+  - *The Intended Workflow*
+
+    The daily note acts as a temporal hub that connects fleeting daily events to your permanent Zettelkasten
+    notes.
+    - Rapid capture without context switching. Instead of stopping to decide where a new thought belongs,
+      run =org-roam-dailies-capture-today=. Dump raw notes, stand-up logs, or fleeting ideas into today's file.
+
+    - Link to permanent nodes inline. As you type in your daily note, use =org-roam-node-insert= to link to
+      people, projects, or concepts. Those topics automatically display your dated daily entry in their backlinks
+      buffer.
+
+    - Review and distill. At the end of the day or week, use =org-roam-dailies-goto-previous-note= to review past
+      entries. Promote valuable insights into standalone permanent notes =using org-roam-extract-subtree= or
+      =org-roam-refile=.
+
 References:
 - [[https://hugocisneros.com/blog/my-org-roam-notes-workflow/][My Org Roam Notes Workflow - Hugo Cisneros]]
 - [[https://seds.nl/notes/ox_hugo_export_all_roam_to_hugo/][Ox-hugo export all roam to Hugo]]
@@ -4207,21 +4233,23 @@ Brains:
 | =C-c n b d=   | =M-x org-roam-buffer-display-dedicated=              | Launch NODE dedicated Org-roam buffer.                                       |
 | =C-c n b t=   | =M-x org-roam-buffer-toggle=                         | Toggle display of the persistent ‘org-roam-buffer’.                          |
 |-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n d f=   | =M-x org-roam-dailies-find-directory=                | Find and open ‘org-roam-dailies-directory’.                                  |
-| =C-c n d c=   | =M-x org-roam-dailies-goto-date=                     | Find the daily-note for a date using the calendar, creating it if necessary. |
-| =C-c n d C=   | =M-x org-roam-dailies-capture-date=                  | Create an entry in the daily-note for a date using the calendar.             |
-| =C-c n d d=   | =M-x org-roam-dailies-goto-today=                    | Find the daily-note for today, creating it if necessary.                     |
-| =C-c n d D=   | =M-x org-roam-dailies-capture-today=                 | Create an entry in the daily-note for today.                                 |
-| =C-c n d n=   | =M-x org-roam-dailies-goto-next-note=                | Find next daily-note.                                                        |
-| =C-c n d p=   | =M-x org-roam-dailies-goto-previous-note=            | Find previous daily-note.                                                    |
-| =C-c n d t=   | =M-x org-roam-dailies-goto-tomorrow=                 | Find the daily-note for tomorrow, creating it if necessary.                  |
-| =C-c n d T=   | =M-x org-roam-dailies-capture-tomorrow=              | Create an entry in the daily-note for tomorrow.                              |
-| =C-c n d y=   | =M-x org-roam-dailies-goto-yesterday=                | Find the daily-note for yesterday, creating it if necessary.                 |
-| =C-c n d Y=   | =M-x org-roam-dailies-capture-yesterday=             | Create an entry in the daily-note for yesteday.                              |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-| =C-c n TAB=   | =M-x psimacs/org/roam-screenshots=                   | Move screenshot images to org roam image directory.                          |
-|-------------+----------------------------------------------------+------------------------------------------------------------------------------|
-
+| =C-c n d f=   | =M-x org-roam-dailies-find-directory=                | Find and open ‘org-roam-dailies-directory’.                                                              |
+| =C-c n d c=   | =M-x org-roam-dailies-goto-date=                     | Find the daily-note for a date using the calendar, creating it if necessary.                             |
+| =C-c n d d=   | =M-x org-roam-dailies-goto-today=                    | Find the daily-note for today, creating it if necessary.                                                 |
+| =C-c n d t=   | =M-x org-roam-dailies-goto-tomorrow=                 | Find the daily-note for tomorrow, creating it if necessary.                                              |
+| =C-c n d y=   | =M-x org-roam-dailies-goto-yesterday=                | Find the daily-note for yesterday, creating it if necessary.                                             |
+| =C-c n d n=   | =M-x org-roam-dailies-goto-next-note=                | Find next daily-note.                                                                                    |
+| =C-c n d p=   | =M-x org-roam-dailies-goto-previous-note=            | Find previous daily-note.                                                                                |
+| =C-c n d C=   | =M-x org-roam-dailies-capture-date=                  | Create an entry in the daily-note for a date using the calendar.                                         |
+| =C-c n d D=   | =M-x org-roam-dailies-capture-today=                 | Create an entry in the daily-note for today.                                                             |
+| =C-c n d T=   | =M-x org-roam-dailies-capture-tomorrow=              | Create an entry in the daily-note for tomorrow.                                                          |
+| =C-c n d Y=   | =M-x org-roam-dailies-capture-yesterday=             | Create an entry in the daily-note for yesteday.                                                          |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+| =C-c n TAB=   | =M-x psimacs/org/roam-screenshots=                   | Move screenshot images to org roam image directory.                                                      |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|
+|             | =M-x org-roam-refile=                                | Refile node at point to an org-roam NODE. If region is active, then use it instead of the node at point. |
+|             | =M-x org-roam-extract-subtree=                       | Convert current subtree at point to a node, and extract it into a new file.                              |
+|-------------+----------------------------------------------------+----------------------------------------------------------------------------------------------------------|g
 ** Org-Noter
 
 The package [[https://github.com/org-noter/org-noter][org-noter]] allows you to take notes in org-mode
