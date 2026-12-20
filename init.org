@@ -5475,6 +5475,52 @@ This is the compiled Whisper.cpp command-line tool."
 )
 #+end_src
 
+** Earwig
+
+[[https://github.com/thndrbrrr/earwig][Earwig]] is a dictation and voice commands package for Emacs, inspired by
+[[https://sachachua.com/blog/category/speech-recognition/][Sacha Chua's speech recognition setup]].
+
+[[https://github.com/thndrbrrr/earwig][Earwig]] supports /push-to-talk/, /streaming transcription/ that shows words as you say them,
+a /grammar of editing commands, and corrections/ it learns.
+Speech is transcribed locally by [[https://github.com/Oruk-AI/orukeet/][Orukeet]].
+
+Earwig consists of multiple parts that must be installed and work together.
+
+#+begin_src emacs-lisp :tangle config/init-constants.el
+;;
+;; Earwig support
+;;
+(defconst psimacs/config/earwig-pincer-dir
+  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "earwig-pincer")
+  "Installation directory of Earwig Pincer."
+)
+
+(defconst psimacs/config/earwig-pincer-runtime-dir
+  (psimacs/file-system/concat-directory psimacs/config/earwig-pincer-dir ".venv/Scripts")
+  "Installation directory of the Earwig Pincer runtime directory."
+)
+
+(defconst psimacs/config/earwig-pincer-exe
+  (psimacs/file-system/concat-file psimacs/config/earwig-pincer-runtime-dir "earwig-pincer.exe")
+  "Path to the earwig-pincer exectuable file."
+)
+
+(defconst psimacs/config/orukeet-server-dir
+  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "orukeet")
+  "Installation directory of the Orukeet server installation directory."
+)
+
+(defconst psimacs/config/orukeet-server-runtime-dir
+  (psimacs/file-system/concat-directory psimacs/config/orukeet-server-dir ".venv/Scripts")
+  "Installation directory of the Orukeet server runtime directory."
+)
+
+(defconst psimacs/config/orukeet-server-py
+  (psimacs/file-system/concat-file psimacs/config/orukeet-server-dir "local_server.py")
+  "Path to the orukeet server python program."
+)
+#+end_src
+
 ** Emacs Application Framework :noexport:
 
 The package [[https://github.com/emacs-eaf/emacs-application-framework][eaf]] provides a free/libre and open-source extensible framework that
@@ -16398,47 +16444,66 @@ References:
 
 The basic commands:
 #+attr_html: :class styledtable1
-| Key binding | Command                                     | Description                                                                  |
-|-------------+---------------------------------------------+------------------------------------------------------------------------------|
-| =TAB=         | =M-x agent-shell-next-item=                   | Go to next item.                                                             |
-| =S-TAB=       | =M-x agent-shell-previous-item=               | Go to previous item.                                                         |
-| =n=           | =M-x agent-shell-next-item=                   | Go to next item.                                                             |
-| =p=           | =M-x agent-shell-previous-item=               | Go to previous item.                                                         |
-| =C-c C-n=     | =M-x comint-next-prompt=                      | Go to next prompt.                                                           |
-| =C-c C-p=     | =M-x comint-previous-prompt=                  | Go to previous prompt.                                                       |
-|             | =M-x agent-shell=                             | Start or reuse existing =agent-shell=. (DWIM)                                  |
-|             | =C-u M-x agent-shell=                         | Start new =agent-shell=.                                                       |
-| =RET=         | =M-x newline=                                 | Inserts a new line character.                                                |
-| =C-RET=       | =M-x agent-shell-ui-toggle-fragment-at-point= | Toggle visibility of fragment body at point.                                 |
-| =C-c RET=     | =M-x shell-maker-submit=                      | Submits prompt.                                                              |
-| =C-c C-c=     | =M-x shell-maker-submit=                      | Submits prompt.                                                              |
-| =C-c C-k=     | =M-x agent-shell-interrupt=                   | Interrupt current agent operation.                                           |
-| =C-c C-o=     | =M-x agent-shell-other-buffer=                | Switch to other associated buffer (viewport vs shell).                       |
-| =C-c C-s=     | =M-x agent-shell-set-session-config-option=   | Set a session config option.                                                 |
-| =C-c C-t=     | =M-x agent-shell-set-session-thought-level=   | Set thought level (reasoning effort) for the current session.                |
-| =H-c C-m M=   | =M-x agent-shell-set-session-model=           | Set session model.                                                           |
-| =H-c C-m m=   | =M-x agent-shell-set-session-mode=            | Set session mode (if any available).                                         |
-| =H-c C-m c=   | =M-x agent-shell-cycle-session-mode=          | Cycle through available session modes.                                       |
-| =H-c C-m C=   | =M-x agent-shell-completion-mode=             | Toggle agent shell completion with =@= or =/= prefix.                        |
-| =H-c C-h m=   | =M-x agent-shell-help-menu=                   | Transient menu for =agent-shell= commands.                                   |
-| =H-c C-h v=   | =M-x agent-shell-viewport--help-menu=         | Show viewport and display the transient help menu (bound to ? in view mode). |
-| =H-c H-p=     | =M-x agent-shell-prompt-compose=              | Compose an ‘agent-shell’ prompt in a dedicated buffer.                       |
-|             | =M-x agent-shell-insert-shell-command-output= | Execute a shell command and insert output as a code block.                   |
-|-------------+---------------------------------------------+------------------------------------------------------------------------------|
-|             | =M-x agent-shell-send-dwim=                   | Send region or error at point to last accessed shell buffer in project.      |
-|             | =M-x agent-shell-send-file=                   | Insert a file into ‘agent-shell’.                                            |
-|             | =M-x agent-shell-send-file-to=                | Like ‘agent-shell-send-file’ but prompt for which shell to use.              |
-|             | =M-x agent-shell-insert-file=                 | Insert a file into ‘agent-shell’ (agent-shell-send-file).                    |
-|             | =M-x agent-shell-send-current-file=           | Insert a file into ‘agent-shell’ (agent-shell-send-file).                    |
-|             | =M-x agent-shell-send-other-file=             | Prompt to send a file into ‘agent-shell’.                                    |
-|             | =M-x agent-shell-send-region=                 | Send region to last accessed shell buffer in project.                        |
-|             | =M-x agent-shell-send-region-to=              | Like ‘agent-shell-send-region’ but prompt for which shell to use.            |
-|             | =M-x agent-shell-send-screenshot=             | Capture a screenshot and insert it into ‘agent-shell’.                       |
-|             | =M-x agent-shell-send-screenshot-to=          | Like ‘agent-shell-send-screenshot’ but prompt for which shell to use.        |
-|             | =M-x agent-shell-send-clipboard-image=        | Paste clipboard image and insert it into ‘agent-shell’.                      |
-|             | =M-x agent-shell-send-clipboard-image-to=     | Like ‘agent-shell-send-clipboard-image’ but prompt for which shell to use.   |
-|-------------+---------------------------------------------+------------------------------------------------------------------------------|
-
+| Key binding | Command                                     | Description                                                                                                                              |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+|             | =M-x agent-shell=                             | Start or reuse                                                                                                                           |
+|             | =C-u M-x agent-shell=                         | Forces starting a new shell session, thus instantiating multiple agent shells.                                                           |
+|             | =M-x agent-shell-restart=                     | Clear conversation by restarting the agent shell in the same project.                                                                    |
+|             | =M-x agent-shell-new-shell=                   | Start a new agent shell.                                                                                                                 |
+|             | =M-x agent-shell-new-temp-shell=              | Start a new agent shell in a temporary directory.                                                                                        |
+|             | =M-x agent-shell-new-worktree-shell=          | Create a new git worktree and start an agent shell in it.                                                                                |
+|             | =M-x agent-shell-new-downloads-shell=         | Start a new agent shell in ~/Downloads.                                                                                                  |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+| =C-c C-o=     | =M-x agent-shell-other-buffer=                | Switch to other associated buffer (viewport vs shell).                                                                                   |
+| =H-c H-p=     | =M-x agent-shell-prompt-compose=              | Compose an =agent-shell= prompt in a dedicated buffer. =C-c C-c= sends or queues the prompt and dismisses the compose window.                |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+| =RET=         | =M-x newline=                                 | Inserts a new line character.                                                                                                            |
+| =TAB=         | =M-x agent-shell-next-item=                   | Go to next item.                                                                                                                         |
+| =S-TAB=       | =M-x agent-shell-previous-item=               | Go to previous item.                                                                                                                     |
+| =C-RET=       | =M-x agent-shell-ui-toggle-fragment-at-point= | Toggle visibility of fragment body at point.                                                                                             |
+| =C-c RET=     | =M-x shell-maker-submit=                      | Submits prompt.                                                                                                                          |
+| =C-c C-c=     | =M-x shell-maker-submit=                      | In edit mode, submits prompt. In edit mode, sends or queues the prompt and switches to view mode when viewport interaction is preferred. |
+| =C-u C-c C-c= | =C-u M-x shell-maker-submit=                  | In edit mode, send or queue while keeping the compose buffer open                                                                        |
+| =C-c C-k=     | =M-x agent-shell-interrupt=                   | In edit mode, cancel prompt. Interrupt current agent operation.                                                                          |
+| =C-c C-p=     | =M-x comint-previous-prompt=                  | In edit mode, peek at the latest interaction without losing the draft.                                                                   |
+| =C-c C-n=     | =M-x comint-next-prompt=                      | In edit mode, peek at the latest interaction without losing the draft.                                                                   |
+| =C-c C-h=     |                                             | In edit mode, get help.                                                                                                                  |
+| =C-c C-n=     | =M-x comint-next-prompt=                      | Go to next prompt.                                                                                                                       |
+| =C-c C-p=     | =M-x comint-previous-prompt=                  | Go to previous prompt.                                                                                                                   |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+| =C-c C-s=     | =M-x agent-shell-set-session-config-option=   | Set a session config option.                                                                                                             |
+| =C-c C-t=     | =M-x agent-shell-set-session-thought-level=   | Set thought level (reasoning effort) for the current session.                                                                            |
+| =H-c C-m M=   | =M-x agent-shell-set-session-model=           | Set session model.                                                                                                                       |
+| =H-c C-m m=   | =M-x agent-shell-set-session-mode=            | Set session mode (if any available).                                                                                                     |
+| =H-c C-m c=   | =M-x agent-shell-cycle-session-mode=          | Cycle through available session modes.                                                                                                   |
+| =H-c C-m C=   | =M-x agent-shell-completion-mode=             | Toggle agent shell completion with =@= or =/= prefix.                                                                                        |
+| =H-c C-h m=   | =M-x agent-shell-help-menu=                   | Transient menu for =agent-shell= commands.                                                                                                 |
+| =H-c C-h v=   | =M-x agent-shell-viewport--help-menu=         | Show viewport and display the transient help menu (bound to ? in view mode).                                                             |
+| =H-c H-p=     | =M-x agent-shell-prompt-compose=              | Compose an ‘agent-shell’ prompt in a dedicated buffer.                                                                                   |
+|             | =M-x agent-shell-insert-shell-command-output= | Execute a shell command and insert output as a code block.                                                                               |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+| =r=           |                                             | In view mode, compose a reply.                                                                                                           |
+| =R=           |                                             | In view mode, quote the response in a reply.                                                                                             |
+| =b=           |                                             | In view mode, to move to last interactions.                                                                                              |
+| =f=           |                                             | In view mode, to move to next interactions.                                                                                              |
+| =p=           | =M-x agent-shell-previous-item=               | In view mode, to move to previous item.                                                                                                  |
+| =n=           | =M-x agent-shell-next-item=                   | In view mode, to move to next item.                                                                                                      |
+| =q=           |                                             | In view mode, bury viewport.                                                                                                             |
+| =?=           |                                             | In view mode, get help.                                                                                                                  |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
+|             | =M-x agent-shell-send-dwim=                   | Send region or error at point to last accessed shell buffer in project.                                                                  |
+|             | =M-x agent-shell-send-file=                   | Insert a file into ‘agent-shell’.                                                                                                        |
+|             | =M-x agent-shell-send-file-to=                | Like ‘agent-shell-send-file’ but prompt for which shell to use.                                                                          |
+|             | =M-x agent-shell-insert-file=                 | Insert a file into ‘agent-shell’ (agent-shell-send-file).                                                                                |
+|             | =M-x agent-shell-send-current-file=           | Insert a file into ‘agent-shell’ (agent-shell-send-file).                                                                                |
+|             | =M-x agent-shell-send-other-file=             | Prompt to send a file into ‘agent-shell’.                                                                                                |
+|             | =M-x agent-shell-send-region=                 | Send region to last accessed shell buffer in project.                                                                                    |
+|             | =M-x agent-shell-send-region-to=              | Like ‘agent-shell-send-region’ but prompt for which shell to use.                                                                        |
+|             | =M-x agent-shell-send-screenshot=             | Capture a screenshot and insert it into ‘agent-shell’.                                                                                   |
+|             | =M-x agent-shell-send-screenshot-to=          | Like ‘agent-shell-send-screenshot’ but prompt for which shell to use.                                                                    |
+|             | =M-x agent-shell-send-clipboard-image=        | Paste clipboard image and insert it into ‘agent-shell’.                                                                                  |
+|             | =M-x agent-shell-send-clipboard-image-to=     | Like ‘agent-shell-send-clipboard-image’ but prompt for which shell to use.                                                               |
+|-------------+---------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------|
 
 #+begin_src emacs-lisp :tangle config/init-advanced-ai.el :var file-description="Advanced AI setup"
 ;;
@@ -16794,7 +16859,7 @@ References:
           (accept-process-output proc 0.1)
           )
 
-        (setq result (psimacs/string/regexp-group-matches "\\[dshow @.+\\] \"\\(.+\\)\" (audio)" output))
+        (setq result (psimacs/string/regexp-group-matches "\\[.+ @.+\\] \"\\(.+\\)\" (audio)" output))
       )
     )
 
@@ -16807,23 +16872,6 @@ References:
                       )
             ))
             (setq whisper--ffmpeg-input-device (concat "audio=" result))
-      )
-    )
-
-    (defun psimacs/whisper/select-microphone-deprecated ()
-      "Select a microphone from a list of predefined devices."
-      (interactive)
-      (let* (( result (psimacs/ui/internal/select-from-item-list "Select a microphone: "
-                                                           '(
-                                                             "Mikrofon (4- AT2020USB+)"
-                                                             "Mikrofon (Razer Kiyo Pro)"
-                                                             "Kopfhörermikrofon (Jabra Link 380)"
-                                                             "Mikrofonarray (Realtek(R) Audio)"
-                                                             "Mikrofon (USB Audio)"
-                                                             "Mikrofon (Logi C270 HD WebCam)"
-                                                             "Kopfhörer (HUAWEI FreeClip 2)"
-                                                             ))))
-        (setq whisper--ffmpeg-input-device (concat "audio=" result))
       )
     )
 
@@ -17035,6 +17083,115 @@ References:
     (setq whisper-recording-timeout 3000)             ;; Number of seconds after which recording will be automatically stopped.
 
     ;; (message whisper--ffmpeg-input-device)
+)
+#+end_src
+
+** Earwig
+
+[[https://github.com/thndrbrrr/earwig][Earwig]] is a dictation and voice commands package for Emacs, inspired by
+[[https://sachachua.com/blog/category/speech-recognition/][Sacha Chua's speech recognition setup]].
+
+[[https://github.com/thndrbrrr/earwig][Earwig]] supports /push-to-talk/, /streaming transcription/ that shows words as you say them,
+a /grammar of editing commands, and corrections/ it learns.
+Speech is transcribed locally by [[https://github.com/Oruk-AI/orukeet/][Orukeet]].
+
+Earwig consists of multiple parts that must be installed and work together.
+
+#+begin_src emacs-lisp :tangle config/init-advanced-whisper.el :var file-description="Advanced whisper setup"
+;;
+;; Earwig configuration
+;;
+(use-package earwig
+  :straight (
+    :host github
+    :repo "thndrbrrr/earwig"
+    :files (:defaults "docs")
+  )
+  :demand t
+  :custom
+    ;; Earwig also needs to know where Pincer is installed.
+    (earwig-pincer-command (list psimacs/config/earwig-pincer-exe "--model" "alexa"))
+    (earwig-wake-words '("alexa"))
+    (earwig-pincer-threshold 0.3)
+
+    ;; Earwig also needs to know where the speech server is.
+    (earwig-speech-server-directory psimacs/config/orukeet-server-dir)
+    (earwig-speech-server-command '(".venv/Scripts/python.exe" "local_server.py"
+                                    "--installation" "installation.json"
+                                    "--port" "18178"))
+    (earwig-speech-server-base-url "http://127.0.0.1:18178")
+ :config
+    (defun psimacs/config/earwig--search-microphones-command ()
+      "Produces earwig-pincer command that provides information about available microphones."
+      (unless (executable-find psimacs/config/earwig-pincer-exe)
+        (error "Needs earwig-pincer to gather micorophone information"))
+
+      `(,psimacs/config/earwig-pincer-exe "--list-mme-microphones")
+    )
+
+    (defun psimacs/config/earwig-available-microphones ()
+      "Get a list of available microphones."
+      (let* ((result '())
+             (output "")
+             (proc (make-process
+                 :name "earwig-microphones-proc"
+                 :command (psimacs/config/earwig--search-microphones-command)
+                 :buffer nil
+                 :filter (lambda (p s)
+                           (setq output (concat output s))
+                         )
+               )
+             )
+            )
+        ;; wait for completion, polling every 0.1s
+        (while (eq (process-status proc) 'run)
+          (accept-process-output proc 0.1)
+        )
+
+        (setq result (psimacs/string/regexp-group-matches "Index [[:digit:]]+: \\(.+\\)" output))
+      )
+    )
+
+    (defun psimacs/earwig/select-microphone ()
+      "Select a microphone from a list of available devices."
+      (interactive)
+      (let* ((result (psimacs/ui/internal/select-from-item-list
+                           "Select a microphone: "
+                           (psimacs/config/earwig-available-microphones)
+                     )
+             )
+             (microphone (concat result " MME"))
+            )
+
+            (earwig-pincer-stop)
+            (setopt earwig-input-device (if (string-empty-p microphone) nil microphone))
+
+            (run-at-time 0.5 nil
+               (lambda ()
+                 (earwig-pincer-start)
+                 (unless (bound-and-true-p earwig-listen-mode)
+                   (earwig-listen-mode 1)
+                 )
+                 (message "Earwig microphone set to: %s"
+                          (or earwig-input-device "System Default"))))
+      )
+    )
+
+    (defun psimacs/config/earwig-find-microphone (needles)
+        "Select a available microphone from the given list MICS"
+        (let ((haystack (psimacs/config/earwig-available-microphones)))
+            (when needles
+                (let ((regex (regexp-opt needles)))
+                    (seq-find (lambda (item)
+                        (string-match-p regex item))
+                      haystack)))
+        )
+    )
+
+    (setopt earwig-input-device (concat (psimacs/config/earwig-find-microphone '("AT2020USB+" "Jabra")) " MME"))
+
+    (earwig-listen-mode 1) ; Hands-free mode, which turns earwig-mode on;
+    ;(earwig-mode 1)       ; for the keys only
 )
 #+end_src
 
