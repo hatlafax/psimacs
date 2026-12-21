@@ -4929,6 +4929,22 @@ It must be alongside with installed with [[https://www.python.org/][Python]].
     ))
 #+end_src
 
+** Grip
+
+Package [[https://github.com/seagle0128/grip-mode][grip-mode]] provides and instant Github-flavored Markdown/Org preview using [[https://github.com/joeyespo/grip][Grip]] (GitHub Readme Instant Preview),
+[[https://github.com/immanelg/mdopen][mdopen]] or [[https://github.com/chrishrb/go-grip][go-grip]].
+
+*Psimacs* uses go-grip currently.
+
+#+begin_src emacs-lisp :tangle config/init-constants.el
+;;
+;; Grip configuration constants
+;;
+(defconst psimacs/config/go-grip-dir
+  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "go-grip")
+  "The psimacs go-grip tool directory.")
+#+end_src
+
 ** Pandoc
 
 [[https://pandoc.org/][Pandoc]] is a universal document converter.
@@ -5557,6 +5573,7 @@ correct parents search path setup. Be explicit. Additionally, synchronize the en
                 ,psimacs/config/msys-env-runtime-dir
                 ,psimacs/config/msys-runtime-dir
                 ,psimacs/config/pandoc-dir
+                ,psimacs/config/go-grip-dir
                 ;;,psimacs/config/tex-runtime-dir         ; tex is part of msys2
                 ;;,psimacs/config/cmake-runtime-dir       ; cmake is part of msys2
                 ;;,psimacs/config/graphviz-runtime-dir    ; graphviz is part of msys2
@@ -16778,6 +16795,21 @@ References:
 #+end_src
 
 ** Speech Recognition
+
+*** Hatty
+
+[[https://github.com/ErikPrantare/hatty.el][Hatty.el]] is a package for rendering hats over characters,
+allowing words to be indexed quickly from any point in the buffer.
+
+#+begin_src emacs-lisp :tangle config/init-advanced-hatty.el :var file-description="Advanced voice recoginition setup"
+(use-package hatty
+  :straight (hatty.el :host github :repo "ErikPrantare/hatty.el" :branch "master")
+  ;:config
+    ;(global-hatty-mode 1)
+    ;(hatty-locate-token ?n 'yellow 'bolt)
+)
+#+end_src
+
 *** Whisper
 
 [[https://github.com/openai/whisper][Whisper]] is a general-purpose speech recognition model. It is trained on a large dataset of diverse
@@ -17086,7 +17118,7 @@ References:
 )
 #+end_src
 
-** Earwig
+*** Earwig
 
 [[https://github.com/thndrbrrr/earwig][Earwig]] is a dictation and voice commands package for Emacs, inspired by
 [[https://sachachua.com/blog/category/speech-recognition/][Sacha Chua's speech recognition setup]].
@@ -19548,7 +19580,6 @@ The package [[https://github.com/emacs-lsp/lsp-treemacs][lsp-treemacs]] integrat
 (use-package lsp-treemacs :commands lsp-treemacs-errors-list)
 #+end_src
 
-
 ** Code Search
 *** Dumb-Jump
 
@@ -20817,7 +20848,6 @@ used as title."
 Configuration of important major modes for *Psimacs*.
 
 ** Markdown
-
 *** md-Mode
 
 The [[https://github.com/yibie/md-mode][md-mode]] is an opinionated major mode for people who enjoy the direct, structural
@@ -20940,33 +20970,63 @@ mermaid.initialize({
         (apply fn args))))))
 #+end_src
 
-*** Preview markdown files
+*** Preview markdown files: Grip-mode
+
+Package [[https://github.com/seagle0128/grip-mode][grip-mode]] provides and instant Github-flavored Markdown/Org preview using [[https://github.com/joeyespo/grip][Grip]] (GitHub Readme Instant Preview),
+[[https://github.com/immanelg/mdopen][mdopen]] or [[https://github.com/chrishrb/go-grip][go-grip]].
+
+| Key binding | Command       | Description                                              |
+|-------------+---------------+----------------------------------------------------------|
+| H-x H-g=    | =M-x grip-mode= | Starts brower window with Markdown/Org preview rendering |
+|-------------+---------------+----------------------------------------------------------|
 
 #+begin_src emacs-lisp :tangle config/init-major-modes-markdown-mode.el :var file-description="Major Modes - markdown-mode setup"
 ;;
-;; grip-mode = Preview markdown files
-;; @see https://github.com/seagle0128/grip-mode?tab=readme-ov-file#prerequisite
+;; grip-mode : Preview markdown files
 ;;
 (use-package grip-mode
-  :defines markdown-mode-command-map org-mode-map grip-update-after-change grip-use-mdopen
-  :functions auth-source-user-and-password
+  :defines markdown-mode-map md-mode-map org-mode-map
   :autoload grip-mode
   :init
-  (with-eval-after-load 'markdown-mode
-    (bind-key "g" #'grip-mode markdown-mode-command-map))
+    (with-eval-after-load 'markdown-mode
+      (bind-key "H-x H-g" #'grip-mode markdown-mode-map))
+    (with-eval-after-load 'org
+      (bind-key "H-x H-g" #'grip-mode org-mode-map))
+    (with-eval-after-load 'md-mode
+      (bind-key "H-x H-g" #'grip-mode md-mode-map))
 
-  (with-eval-after-load 'org
-    (bind-key "C-c C-g" #'grip-mode org-mode-map))
+  :config
+    (define-advice grip-start-preview (:override () support-md-mode)
+      (when buffer-file-name
+        (add-hook 'kill-buffer-hook #'grip-stop-preview nil t)
+        (add-hook 'kill-emacs-hook #'grip-stop-preview nil t)
+        (cond ((derived-mode-p 'org-mode) (grip--preview-org))
+              ((derived-mode-p 'markdown-mode 'markdown-ts-mode 'md-mode)
+              (grip--preview-md))
+              (t (grip-mode -1)
+                (user-error "`%s' not supported by grip preview" major-mode))
+        )
+      )
+    )
 
-  (setq grip-update-after-change nil)
+    ;; 2. Windows (MSYS2): Launch Edge or Chrome with --app=<URL>
+    (when (eq system-type 'windows-nt)
+      (let ((edge "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+            (chrome "C:/Program Files/Google/Chrome/Application/chrome.exe"))
+        (setq grip-url-browser (if (file-exists-p edge) edge chrome))
+      )
+      (define-advice grip--browser (:around (orig-fn url) windows-app-window)
+        (if grip-url-browser
+          (start-process "grip-browser" nil grip-url-browser (concat "--app=" url))
+          (funcall orig-fn url))
+      )
+    )
 
-  ;; mdopen doesn't need credentials, and only support external browsers
-  (if (executable-find "mdopen")
-      (setq grip-use-mdopen t)
-    (when-let* ((credential (and (require 'auth-source nil t)
-                                 (auth-source-user-and-password "api.github.com"))))
-      (setq grip-github-user (car credential)
-            grip-github-password (cadr credential)))))
+  :custom
+    (grip-command 'go-grip)     ;; Explicitly use go-grip (no GitHub API needed)
+    (grip-preview-in-webkit t)  ;; Uses built-in WebKit on Linux; ignored on Windows
+    (grip-real-time-refresh t)  ;; Refresh on save (set to t for live typing updates)
+)
 #+end_src
 
 *** Markdown Indent

@@ -22,6 +22,7 @@ param (
     [switch]$no_langtool         = $false,
     [switch]$no_sumatrapdf       = $false,
     [switch]$no_pandoc           = $false,
+    [switch]$no_grip             = $false,
     [switch]$no_plantuml         = $false,
     [switch]$no_reveal_js        = $false,
     [switch]$no_privatefile      = $false,
@@ -45,6 +46,7 @@ param (
     [switch]$rev_langtool            = $false,
     [switch]$rev_sumatrapdf          = $false,
     [switch]$rev_pandoc              = $false,
+    [switch]$rev_grip                = $false,
     [switch]$rev_plantuml            = $false,
     [switch]$rev_reveal_js           = $false,
     [switch]$rev_privatefile         = $false,
@@ -149,6 +151,7 @@ if ($help -or $h)
     echo "                     only the MINGW64 environment works without hassle."
     echo "                     See options '-mingw', '-ucrt', '-clang', or '-no_packages'." 
     echo "      Pandoc       : Pandoc is a universal document converter. See option '-no_pandoc'."
+    echo "      Grip         : Grip provides an instant Github-flavored Markdown/Org preview. See option '-no_grip'."
     echo "      plantUML     : PlantUML is a UML and diagram drawing tool. See option '-no_plantuml'."
     echo "      Psimacs      : This is the actual Psimacs Emacs configuration. The central peace of code."
     echo "      Python       : Psimacs builds around of Windows Python instead of the MSYS2 Python version."
@@ -236,6 +239,7 @@ if ($help -or $h)
     echo "      -no_sumatrapdf       : Do not install the SumatraPDF viewer."
     echo "      -sumatrapdf_version  : The SumatraPDF viewer version number in the format 'N.M.B' that should be installed. Default is latest."
     echo "      -no_pandoc           : Do not install the Pandoc document converter."
+    echo "      -no_grip             : Do not install the Grip preview tool."
     echo "      -no_plantuml         : Do not install the PlantUML tool."
     echo "      -no_reveal_js        : Do not install the reveal.js repository. This is not necessary for using of Reveal in Psimacs:"
     echo "                             Lookup Psimacs variable org-re-reveal-root or option REVEAL_ROOT for informations."
@@ -278,6 +282,7 @@ if ($help -or $h)
     echo "      -rev_langtool           :  Reverses '-no_langtool'."
     echo "      -rev_sumatrapdf         :  Reverses '-no_sumatrapdf'."
     echo "      -rev_pandoc             :  Reverses '-no_pandoc'."
+    echo "      -rev_grip               :  Reverses '-no_grip'."
     echo "      -rev_plantuml           :  Reverses '-no_plantuml'."
     echo "      -rev_reveal_js          :  Reverses '-no_reveal_js'."
     echo "      -rev_privatefile        :  Reverses '-no_privatefile'."
@@ -297,10 +302,10 @@ if ($help -or $h)
     echo "      bootstrap.ps1 -run -ucrt"
     echo "      bootstrap.ps1 -run -mingw -no_packages -python 3.11.9 -java_version 21.35"
     echo "      bootstrap.ps1 -run -mingw -all_nerd_fonts -python_use_latest -username \"Tobi Talbot\" -useremail \"tobi4242@gmail.com\" -calendarlatitude \"42.123\" -calendarlongitude \"2.987\" -calendarlocation \"Montreal, Canada\""
-    echo "      bootstrap.ps1 -run -mingw -no_packages -no_java -no_langtool -no_sumatrapdf -no_pandoc -no_plantuml -no_privatefile -no_fonts_install -no_org_themes -no_content -python_requirements .\requirements.txt"
+    echo "      bootstrap.ps1 -run -mingw -no_packages -no_java -no_langtool -no_sumatrapdf -no_pandoc -no-grip -no_plantuml -no_privatefile -no_fonts_install -no_org_themes -no_content -python_requirements .\requirements.txt"
     echo "      bootstrap.ps1 -deactivate_all -run -all_whisper_releases -rev_whisper"
     echo "      bootstrap.ps1 -deactivate_all -run -rev_reveal_js"
-    echo "      bootstrap.ps1 -deactivate_all -run -all_whisper_releases -rev_whisper -rev_reveal_js -rev_langtool -rev_sumatrapdf -rev_pandoc -rev_plantuml"
+    echo "      bootstrap.ps1 -deactivate_all -run -all_whisper_releases -rev_whisper -rev_reveal_js -rev_langtool -rev_sumatrapdf -rev_pandoc -rev_grip -rev_plantuml"
     echo ""
     echo "Information:"
     echo "      In case that the powershell script does not run, two reasons may be involved:"
@@ -332,6 +337,7 @@ if ($deactivate_all) {
     $no_langtool         = $true
     $no_sumatrapdf       = $true
     $no_pandoc           = $true
+    $no_grip             = $true
     $no_plantuml         = $true
     $no_reveal_js        = $true
     $no_privatefile      = $true
@@ -357,6 +363,7 @@ if ($rev_java              ) { $no_java             = -not $no_java             
 if ($rev_langtool          ) { $no_langtool         = -not $no_langtool         }
 if ($rev_sumatrapdf        ) { $no_sumatrapdf       = -not $no_sumatrapdf       }
 if ($rev_pandoc            ) { $no_pandoc           = -not $no_pandoc           }
+if ($rev_grip              ) { $no_grip             = -not $no_grip             }
 if ($rev_plantuml          ) { $no_plantuml         = -not $no_plantuml         }
 if ($rev_reveal_js         ) { $no_reveal_js        = -not $no_reveal_js        }
 if ($rev_privatefile       ) { $no_privatefile      = -not $no_privatefile      }
@@ -402,6 +409,7 @@ if ($state) {
     echo "  no_langtool         = $no_langtool"
     echo "  no_sumatrapdf       = $no_sumatrapdf"
     echo "  no_pandoc           = $no_pandoc"
+    echo "  no_grip             = $no_grip"
     echo "  no_plantuml         = $no_plantuml"
     echo "  no_reveal_js        = $no_reveal_js"
     echo "  no_privatefile      = $no_privatefile"
@@ -423,7 +431,7 @@ if ($state) {
     echo "  rev_java            = $rev_java"
     echo "  rev_langtool        = $rev_langtool"
     echo "  rev_sumatrapdf      = $rev_sumatrapdf"
-    echo "  rev_pandoc          = $rev_pandoc"
+    echo "  rev_grip            = $rev_grip"
     echo "  rev_plantuml        = $rev_plantuml"
     echo "  rev_reveal_js       = $rev_reveal_js"
     echo "  rev_privatefile     = $rev_privatefile"
@@ -1863,6 +1871,70 @@ if (-not $no_pandoc)
             try
             {
                 Move-Item -Path "$dir\*" -Destination $pandoc_dir
+                Remove-Item "$dir"
+            }
+            catch
+            {
+                echo "Could not remove directory $dir"
+            }
+        }
+    }
+}
+
+#
+# Install grip
+#
+if (-not $no_grip)
+{
+    echo "Installing grip..."
+
+    $go_grip_dir = "$psimacs\go-grip"
+    $go_grip_zip = "go-grip.zip"
+
+    if (test-path -PathType container $go_grip_dir) 
+    {
+        echo "Removing $go_grip_dir directory..."
+        Remove-Item -Path $go_grip_dir -Recurse
+    }
+
+    if ( ! (Test-Path "$go_grip_dir") )
+    {
+        try
+        {
+            $ProgressPreference = "silentlyContinue"
+
+            $githubLatestReleases = 'https://api.github.com/repos/chrishrb/go-grip/releases/latest'
+            $githubLatestRelease = (((Invoke-WebRequest -Uri $gitHubLatestReleases -UseBasicParsing) | ConvertFrom-Json).assets.browser_download_url | select-string -Pattern '-windows-x86_64.zip').Line
+
+            Invoke-WebRequest -Uri $githubLatestRelease -UseBasicParsing -OutFile "$go_grip_zip"
+            $ProgressPreference = 'Continue'
+        }
+        catch
+        {
+            echo "Downloading of go-grip installer failed. Prematurely leaving script!"
+            Set-Location -Path "$PSScriptRoot"
+            return 
+        }
+    }
+
+    #
+    # Extract the go-grip archive
+    #
+    if ( Test-Path "$psimacs\$go_grip_zip" -PathType Leaf )
+    {
+        echo "Extracting go-grip archive "$psimacs\$go_grip_zip" ..."
+
+        & $bash_exe --login -c "cd $(cygpath --mixed $psimacs); 7z x -ogo_grip $go_grip_zip"
+
+        Remove-Item "$psimacs\$go_grip_zip"
+
+        $dirs = Get-ChildItem "$go_grip_dir\go_grip-*" -Directory
+
+        foreach ($dir in $dirs)
+        {
+            try
+            {
+                Move-Item -Path "$dir\*" -Destination $go_grip_dir
                 Remove-Item "$dir"
             }
             catch
