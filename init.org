@@ -5535,6 +5535,16 @@ Earwig consists of multiple parts that must be installed and work together.
   (psimacs/file-system/concat-file psimacs/config/orukeet-server-dir "local_server.py")
   "Path to the orukeet server python program."
 )
+
+(defconst psimacs/config/earwig-content-dir
+  (psimacs/file-system/concat-directory psimacs/config/content-dir "earwig")
+  "The psimacs earwig content directory.")
+
+(psimacs/file-system/make-directory psimacs/config/earwig-content-dir)
+
+(defconst psimacs/config/earwig-learned-file
+  (psimacs/file-system/concat-file psimacs/config/earwig-content-dir "earwig-learned.el")
+  "Earwig learend corrections.")
 #+end_src
 
 ** Emacs Application Framework :noexport:
@@ -17148,11 +17158,42 @@ Earwig consists of multiple parts that must be installed and work together.
 
     ;; Earwig also needs to know where the speech server is.
     (earwig-speech-server-directory psimacs/config/orukeet-server-dir)
+    (earwig-speech-server-base-url "http://127.0.0.1:18178")
     (earwig-speech-server-command '(".venv/Scripts/python.exe" "local_server.py"
                                     "--installation" "installation.json"
                                     "--port" "18178"))
-    (earwig-speech-server-base-url "http://127.0.0.1:18178")
+    (earwig-speech-server-autostart t)
+
+    ;; Give yourself more time to think mid-command (default is 1.5s)
+    (earwig-command-pause 2.2)
+    ;; Give more time before an incomplete command times out (default is 3.0s)
+    (earwig-unfinished-command-pause 4.5)
+    ;; Prevent dictation from splitting too quickly on mid-sentence pauses (default is 1.5s)
+    (earwig-dictation-pause 2.2)
+
+    (earwig-correct-keys      '("H-x H-e e"))
+    (earwig-toggle-keys       '(("H-x H-e d" . dictate)
+                                ("H-x H-e c" . command)))
+    (earwig-push-to-talk-keys '(("H-x H-e t" . dictate)))
+
+    ;(earwig-log t)
+
  :config
+    (load psimacs/config/earwig-learned-file 'noerror 'nomessage)
+
+    ;; Save whenever `earwig--remember-correction' adds a new entry
+    (defun psimacs/config/earwig-save-learned (added)
+      (when added
+        (with-temp-file psimacs/config/earwig-learned-file
+          (insert ";;; Auto-generated Earwig learned corrections -*- lexical-binding: t; -*-\n")
+          (prin1 `(setq earwig-corrections-learned ',earwig-corrections-learned)
+             (current-buffer))
+          (insert "\n")))
+      added
+    )
+
+    (advice-add 'earwig--remember-correction :filter-return #'psimacs/config/earwig-save-learned)
+
     (defun psimacs/config/earwig--search-microphones-command ()
       "Produces earwig-pincer command that provides information about available microphones."
       (unless (executable-find psimacs/config/earwig-pincer-exe)
