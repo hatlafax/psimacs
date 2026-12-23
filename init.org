@@ -5503,48 +5503,54 @@ Speech is transcribed locally by [[https://github.com/Oruk-AI/orukeet/][Orukeet]
 Earwig consists of multiple parts that must be installed and work together.
 
 #+begin_src emacs-lisp :tangle config/init-constants.el
-;;
-;; Earwig support
-;;
-(defconst psimacs/config/earwig-pincer-dir
-  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "earwig-pincer")
-  "Installation directory of Earwig Pincer."
-)
+  ;;
+  ;; Earwig support
+  ;;
+  (defconst psimacs/config/earwig-pincer-dir
+    (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "earwig-pincer")
+    "Installation directory of Earwig Pincer."
+  )
 
-(defconst psimacs/config/earwig-pincer-runtime-dir
-  (psimacs/file-system/concat-directory psimacs/config/earwig-pincer-dir ".venv/Scripts")
-  "Installation directory of the Earwig Pincer runtime directory."
-)
+  (defconst psimacs/config/earwig-pincer-runtime-dir
+    (if psimacs/system/is-win32-p
+        (psimacs/file-system/concat-directory psimacs/config/earwig-pincer-dir ".venv/Scripts")
+      (psimacs/file-system/concat-directory psimacs/config/earwig-pincer-dir ".venv/bin"))
+    "Installation directory of the Earwig Pincer runtime directory."
+  )
 
-(defconst psimacs/config/earwig-pincer-exe
-  (psimacs/file-system/concat-file psimacs/config/earwig-pincer-runtime-dir "earwig-pincer.exe")
-  "Path to the earwig-pincer exectuable file."
-)
+  (defconst psimacs/config/earwig-pincer-exe
+    (if psimacs/system/is-win32-p
+        (psimacs/file-system/concat-file psimacs/config/earwig-pincer-runtime-dir "earwig-pincer.exe")
+      (psimacs/file-system/concat-file psimacs/config/earwig-pincer-runtime-dir "earwig-pincer"))
+    "Path to the earwig-pincer exectuable file."
+  )
 
-(defconst psimacs/config/orukeet-server-dir
-  (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "orukeet")
-  "Installation directory of the Orukeet server installation directory."
-)
+  (defconst psimacs/config/orukeet-server-dir
+    (psimacs/file-system/concat-directory psimacs/config/system-utils-dir "orukeet")
+    "Installation directory of the Orukeet server installation directory."
+  )
 
-(defconst psimacs/config/orukeet-server-runtime-dir
-  (psimacs/file-system/concat-directory psimacs/config/orukeet-server-dir ".venv/Scripts")
-  "Installation directory of the Orukeet server runtime directory."
-)
+  (defconst psimacs/config/orukeet-server-runtime-dir
+    (if psimacs/system/is-win32-p
+        (psimacs/file-system/concat-directory psimacs/config/orukeet-server-dir ".venv/Scripts")
+      (psimacs/file-system/concat-directory psimacs/config/orukeet-server-dir ".venv/bin"))
+    "Installation directory of the Orukeet server runtime directory."
+  )
 
-(defconst psimacs/config/orukeet-server-py
-  (psimacs/file-system/concat-file psimacs/config/orukeet-server-dir "local_server.py")
-  "Path to the orukeet server python program."
-)
+  (defconst psimacs/config/orukeet-server-py
+    (psimacs/file-system/concat-file psimacs/config/orukeet-server-dir "local_server.py")
+    "Path to the orukeet server python program."
+  )
 
-(defconst psimacs/config/earwig-content-dir
-  (psimacs/file-system/concat-directory psimacs/config/content-dir "earwig")
-  "The psimacs earwig content directory.")
+  (defconst psimacs/config/earwig-content-dir
+    (psimacs/file-system/concat-directory psimacs/config/content-dir "earwig")
+    "The psimacs earwig content directory.")
 
-(psimacs/file-system/make-directory psimacs/config/earwig-content-dir)
+  (psimacs/file-system/make-directory psimacs/config/earwig-content-dir)
 
-(defconst psimacs/config/earwig-learned-file
-  (psimacs/file-system/concat-file psimacs/config/earwig-content-dir "earwig-learned.el")
-  "Earwig learend corrections.")
+  (defconst psimacs/config/earwig-learned-file
+    (psimacs/file-system/concat-file psimacs/config/earwig-content-dir "earwig-learned.el")
+    "Earwig learend corrections.")
 #+end_src
 
 ** Emacs Application Framework :noexport:
@@ -17140,133 +17146,145 @@ Speech is transcribed locally by [[https://github.com/Oruk-AI/orukeet/][Orukeet]
 Earwig consists of multiple parts that must be installed and work together.
 
 #+begin_src emacs-lisp :tangle config/init-advanced-whisper.el :var file-description="Advanced whisper setup"
-;;
-;; Earwig configuration
-;;
-(use-package earwig
-  :straight (
-    :host github
-    :repo "thndrbrrr/earwig"
-    :files (:defaults "docs")
-  )
-  :demand t
-  :custom
-    ;; Earwig also needs to know where Pincer is installed.
-    (earwig-pincer-command (list psimacs/config/earwig-pincer-exe "--model" "alexa"))
-    (earwig-wake-words '("alexa"))
-    (earwig-pincer-threshold 0.3)
-
-    ;; Earwig also needs to know where the speech server is.
-    (earwig-speech-server-directory psimacs/config/orukeet-server-dir)
-    (earwig-speech-server-base-url "http://127.0.0.1:18178")
-    (earwig-speech-server-command '(".venv/Scripts/python.exe" "local_server.py"
-                                    "--installation" "installation.json"
-                                    "--port" "18178"))
-    (earwig-speech-server-autostart t)
-
-    ;; Give yourself more time to think mid-command (default is 1.5s)
-    (earwig-command-pause 2.2)
-    ;; Give more time before an incomplete command times out (default is 3.0s)
-    (earwig-unfinished-command-pause 4.5)
-    ;; Prevent dictation from splitting too quickly on mid-sentence pauses (default is 1.5s)
-    (earwig-dictation-pause 2.2)
-
-    (earwig-correct-keys      '("H-x H-e e"))
-    (earwig-toggle-keys       '(("H-x H-e d" . dictate)
-                                ("H-x H-e c" . command)))
-    (earwig-push-to-talk-keys '(("H-x H-e t" . dictate)))
-
-    ;(earwig-log t)
-
- :config
-    (load psimacs/config/earwig-learned-file 'noerror 'nomessage)
-
-    ;; Save whenever `earwig--remember-correction' adds a new entry
-    (defun psimacs/config/earwig-save-learned (added)
-      (when added
-        (with-temp-file psimacs/config/earwig-learned-file
-          (insert ";;; Auto-generated Earwig learned corrections -*- lexical-binding: t; -*-\n")
-          (prin1 `(setq earwig-corrections-learned ',earwig-corrections-learned)
-             (current-buffer))
-          (insert "\n")))
-      added
+  ;;
+  ;; Earwig configuration
+  ;;
+  (use-package earwig
+    :straight (
+      :host github
+      :repo "thndrbrrr/earwig"
+      :files (:defaults "docs")
     )
+    :demand t
+    :custom
+      ;; Earwig also needs to know where Pincer is installed.
+      (earwig-pincer-command (list psimacs/config/earwig-pincer-exe "--model" "alexa"))
+      (earwig-wake-words '("alexa"))
+      (earwig-pincer-threshold 0.3)
 
-    (advice-add 'earwig--remember-correction :filter-return #'psimacs/config/earwig-save-learned)
+      ;; Earwig also needs to know where the speech server is.
+      (earwig-speech-server-directory psimacs/config/orukeet-server-dir)
+      (earwig-speech-server-base-url "http://127.0.0.1:18178")
 
-    (defun psimacs/config/earwig--search-microphones-command ()
-      "Produces earwig-pincer command that provides information about available microphones."
-      (unless (executable-find psimacs/config/earwig-pincer-exe)
-        (error "Needs earwig-pincer to gather micorophone information"))
+      (earwig-speech-server-command
+        (if psimacs/system/is-win32-p
+            '(".venv/Scripts/python.exe" "local_server.py"
+              "--installation" "installation.json"
+              "--port" "18178")
+          '(".venv/bin/python" "local_server.py"
+            "--installation" "installation.json"
+            "--port" "18178")))
 
-      `(,psimacs/config/earwig-pincer-exe "--list-mme-microphones")
-    )
+      (earwig-speech-server-autostart t)
 
-    (defun psimacs/config/earwig-available-microphones ()
-      "Get a list of available microphones."
-      (let* ((result '())
-             (output "")
-             (proc (make-process
-                 :name "earwig-microphones-proc"
-                 :command (psimacs/config/earwig--search-microphones-command)
-                 :buffer nil
-                 :filter (lambda (p s)
-                           (setq output (concat output s))
-                         )
-               )
-             )
-            )
-        ;; wait for completion, polling every 0.1s
-        (while (eq (process-status proc) 'run)
-          (accept-process-output proc 0.1)
-        )
+      ;; Give yourself more time to think mid-command (default is 1.5s)
+      (earwig-command-pause 2.2)
+      ;; Give more time before an incomplete command times out (default is 3.0s)
+      (earwig-unfinished-command-pause 4.5)
+      ;; Prevent dictation from splitting too quickly on mid-sentence pauses (default is 1.5s)
+      (earwig-dictation-pause 2.2)
 
-        (setq result (psimacs/string/regexp-group-matches "Index [[:digit:]]+: \\(.+\\)" output))
+      (earwig-correct-keys      '("H-x H-e e"))
+      (earwig-toggle-keys       '(("H-x H-e d" . dictate)
+                                  ("H-x H-e c" . command)))
+      (earwig-push-to-talk-keys '(("H-x H-e t" . dictate)))
+
+      ;(earwig-log t)
+
+   :config
+      (load psimacs/config/earwig-learned-file 'noerror 'nomessage)
+
+      ;; Save whenever `earwig--remember-correction' adds a new entry
+      (defun psimacs/config/earwig-save-learned (added)
+        (when added
+          (with-temp-file psimacs/config/earwig-learned-file
+            (insert ";;; Auto-generated Earwig learned corrections -*- lexical-binding: t; -*-\n")
+            (prin1 `(setq earwig-corrections-learned ',earwig-corrections-learned)
+               (current-buffer))
+            (insert "\n")))
+        added
       )
-    )
 
-    (defun psimacs/earwig/select-microphone ()
-      "Select a microphone from a list of available devices."
-      (interactive)
-      (let* ((result (psimacs/ui/internal/select-from-item-list
-                           "Select a microphone: "
-                           (psimacs/config/earwig-available-microphones)
-                     )
-             )
-             (microphone (concat result " MME"))
-            )
+      (advice-add 'earwig--remember-correction :filter-return #'psimacs/config/earwig-save-learned)
 
-            (earwig-pincer-stop)
-            (setopt earwig-input-device (if (string-empty-p microphone) nil microphone))
+      (defun psimacs/config/earwig--search-microphones-command ()
+        "Produces earwig-pincer command that provides information about available microphones."
+        (unless (executable-find psimacs/config/earwig-pincer-exe)
+          (error "Needs earwig-pincer to gather micorophone information"))
 
-            (run-at-time 0.5 nil
-               (lambda ()
-                 (earwig-pincer-start)
-                 (unless (bound-and-true-p earwig-listen-mode)
-                   (earwig-listen-mode 1)
+        `(,psimacs/config/earwig-pincer-exe "--list-mme-microphones")
+      )
+
+      (defun psimacs/config/earwig-available-microphones ()
+        "Get a list of available microphones."
+        (let* ((result '())
+               (output "")
+               (proc (make-process
+                   :name "earwig-microphones-proc"
+                   :command (psimacs/config/earwig--search-microphones-command)
+                   :buffer nil
+                   :filter (lambda (p s)
+                             (setq output (concat output s))
+                           )
                  )
-                 (message "Earwig microphone set to: %s"
-                          (or earwig-input-device "System Default"))))
-      )
-    )
+               )
+              )
+          ;; wait for completion, polling every 0.1s
+          (while (eq (process-status proc) 'run)
+            (accept-process-output proc 0.1)
+          )
 
-    (defun psimacs/config/earwig-find-microphone (needles)
-        "Select a available microphone from the given list MICS"
-        (let ((haystack (psimacs/config/earwig-available-microphones)))
-            (when needles
-                (let ((regex (regexp-opt needles)))
-                    (seq-find (lambda (item)
-                        (string-match-p regex item))
-                      haystack)))
+          (setq result (psimacs/string/regexp-group-matches "Index [[:digit:]]+: \\(.+\\)" output))
         )
-    )
+      )
 
-    (setopt earwig-input-device (concat (psimacs/config/earwig-find-microphone '("AT2020USB+" "Jabra")) " MME"))
+      (defun psimacs/earwig/select-microphone ()
+        "Select a microphone from a list of available devices."
+        (interactive)
+        (let* ((result (psimacs/ui/internal/select-from-item-list
+                             "Select a microphone: "
+                             (psimacs/config/earwig-available-microphones)
+                       )
+               )
+               (microphone (concat result " MME"))
+              )
 
-    (earwig-listen-mode 1) ; Hands-free mode, which turns earwig-mode on;
-    ;(earwig-mode 1)       ; for the keys only
-)
+              (earwig-pincer-stop)
+              (setopt earwig-input-device (if (string-empty-p microphone) nil microphone))
+
+              (run-at-time 0.5 nil
+                 (lambda ()
+                   (earwig-pincer-start)
+                   (unless (bound-and-true-p earwig-listen-mode)
+                     (earwig-listen-mode 1)
+                   )
+                   (message "Earwig microphone set to: %s"
+                            (or earwig-input-device "System Default"))))
+        )
+      )
+
+      (defun psimacs/config/earwig-find-microphone (needles)
+          "Select a available microphone from the given list MICS"
+          (let ((haystack (psimacs/config/earwig-available-microphones)))
+              (when needles
+                  (let ((regex (regexp-opt needles)))
+                      (seq-find (lambda (item)
+                          (string-match-p regex item))
+                        haystack)))
+          )
+      )
+
+      (when psimacs/system/is-win32-p
+        (setopt earwig-input-device (concat (psimacs/config/earwig-find-microphone '("AT2020USB+" "Jabra")) " MME"))
+      )
+
+      (earwig-listen-mode 1) ; Hands-free mode, which turns earwig-mode on;
+      ;(earwig-mode 1)       ; for the keys only
+  )
 #+end_src
+
+#+RESULTS:
+: t
 
 ** Project Management
 
