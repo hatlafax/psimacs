@@ -1673,50 +1673,34 @@ set the directory where the compiled files are stored.
 (if (and (featurep 'native-compile)
          (fboundp 'native-comp-available-p)
          (native-comp-available-p))
-
     (progn
-        (message "Native compilation is active!")
+      (message "Native compilation is active!")
 
-        ;; Activate `native-compile'
+      (let ((deny-list '("\\(?:[/\\\\]\\.dir-locals\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\]modus-vivendi-theme\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\][^/\\\\]+-loaddefs\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\][^/\\\\]+-autoloads\\.el\\(?:\\.gz\\)?$\\)"
+                         ".*org-element.*")))
         (setq native-comp-jit-compilation              t
               native-comp-async-report-warnings-errors 'silent
               native-comp-async-query-on-exit          t
-              native-comp-deferred-compilation         native-comp-jit-compilation ; Obsolete since Emacs 29.1
               native-comp-warning-on-missing-source    nil
-              native-comp-jit-compilation-deny-list   '(".*org-element.*")
-              package-native-compile                   t
+              native-comp-jit-compilation-deny-list    deny-list
+              package-native-compile                   t)
 
-              ;; Show buffer when there is a warning.
-              ;; (NOT RECOMMENDED, except during development).
-              ;compile-angel-verbose                     t
-              ;compile-angel-byte-compile-report-issues  t
-              ;warning-minimum-level                     :warning
-              ;byte-compile-verbose                      t
-              ;byte-compile-warnings                     t
-              ;native-comp-async-report-warnings-errors  t
-              ;native-comp-warning-on-missing-source     t
-        )
-
-        (let ((deny-list '("\\(?:[/\\\\]\\.dir-locals\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\]modus-vivendi-theme\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\][^/\\\\]+-loaddefs\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\][^/\\\\]+-autoloads\\.el\\(?:\\.gz\\)?$\\)"
-                           ".*org-element.*"
-                )))
-          (setq native-comp-jit-compilation-deny-list deny-list)
-          ;; Deprecated
-          (with-no-warnings
-            (setq native-comp-deferred-compilation-deny-list deny-list)
-            (setq comp-deferred-compilation-deny-list deny-list)))
-    )
+        ;; Legacy aliases for Emacs < 29.1
+        (with-no-warnings
+          (setq native-comp-deferred-compilation           t
+                native-comp-deferred-compilation-deny-list deny-list
+                comp-deferred-compilation-deny-list        deny-list))))
 
   ;; Deactivate the `native-compile' feature if it is not available
   (setq features (delq 'native-compile features)))
 
 ;;
-;; Don't store eln files in ~/.emacs.d/eln-cache
+;; Redirect eln-cache away from default user-emacs-directory
 ;;
-(when (boundp 'native-comp-eln-load-path)
+(when (fboundp 'startup-redirect-eln-cache)
   (startup-redirect-eln-cache psimacs/config/native-comp-dir))
 #+end_src
 
@@ -1821,67 +1805,54 @@ Premature redisplays can substantially affect startup times and produce
 ugly flashes of unstyled Emacs.
 
 #+begin_src emacs-lisp :tangle early-init.el
+;;
+;; Startup screen & UI noise suppression (applies to both GUI and daemon)
+;;
+
+;;
+;; Premature redisplays can substantially affect startup times and produce
+;; ugly flashes of unstyled Emacs.
+;;
+(setq inhibit-startup-screen            t
+      inhibit-startup-message           t
+      inhibit-startup-echo-area-message user-login-name
+      initial-buffer-choice             nil
+      inhibit-startup-buffer-menu       t
+      inhibit-x-resources               t)
+
+(advice-add #'display-startup-echo-area-message :override #'ignore)
+(advice-add #'display-startup-screen :override #'ignore)
+
+;;
+;; Disable bidirectional text scanning for a modest performance boost
+;;
+(setq-default bidi-display-reordering  'left-to-right
+              bidi-paragraph-direction 'left-to-right)
+(setq bidi-inhibit-bpa t)
+
+;;
+;; Suppress premature redisplays in non-daemon interactive sessions
+;;
 (unless (or (daemonp) noninteractive)
-    ;;
-    ;; Premature redisplays can substantially affect startup times and produce
-    ;; ugly flashes of unstyled Emacs.
-    ;;
-    (setq inhibit-startup-screen            t
-          inhibit-startup-message           t
-          inhibit-startup-echo-area-message user-login-name
-          inhibit-redisplay                 t
-          inhibit-message                   t
-          initial-buffer-choice             nil
-          inhibit-startup-buffer-menu       t
-          inhibit-x-resources               t
-    )
+  (setq inhibit-redisplay t
+        inhibit-message   t)
 
-    ;;
-    ;; Disable bidirectional text scanning for a modest performance boost.
-    ;;
-    (setq-default bidi-display-reordering  'left-to-right
-                  bidi-paragraph-direction 'left-to-right)
+  (defun psimacs/early-init/restore-redisplay (&rest _)
+    (setq inhibit-redisplay nil
+          inhibit-message   nil)
+    (redisplay))
 
-    ;;
-    ;; Give up some bidirectional functionality for slightly faster re-display.
-    ;;
-    (setq bidi-inhibit-bpa t)
+  ;; Restore redisplay on after-init-hook as well as window-setup-hook so
+  ;; errors or prompts at the end of init never leave Emacs frozen/blank.
+  (add-hook 'after-init-hook #'psimacs/early-init/restore-redisplay)
+  (add-hook 'window-setup-hook #'psimacs/early-init/restore-redisplay)
 
-    ;;
-    ;; Remove "For information about GNU Emacs..." message at startup
-    ;;
-    (advice-add #'display-startup-echo-area-message :override #'ignore)
+  ;; Silence `load-file' messages during site-file loading
+  (define-advice load-file (:override (file) silence)
+    (load file nil 'nomessage))
 
-    ;;
-    ;; Suppress the vanilla startup screen completely. We've disabled it with
-    ;; `inhibit-startup-screen', but it would still initialize anyway.
-    ;;
-    (advice-add #'display-startup-screen :override #'ignore)
-
-    (add-hook 'window-setup-hook
-        (lambda ()
-            (setq inhibit-redisplay nil
-                  inhibit-message nil)
-            (redisplay)
-        )
-    )
-
-    ;;
-    ;; Site files tend to use `load-file', which emits "Loading X..." messages in
-    ;; the echo area, which in turn triggers a redisplay. Redisplays can have a
-    ;; substantial effect on startup times and in this case happens so early that
-    ;; Emacs may flash white while starting up.
-    ;;
-    (define-advice load-file (:override (file) silence)
-        (load file nil 'nomessage))
-
-    ;;
-    ;; Undo our `load-file' advice above, to limit the scope of any edge cases it
-    ;; may introduce down the road.
-    ;;
-    (define-advice startup--load-user-init-file (:before (&rest _) init-emacs)
-        (advice-remove #'load-file #'load-file@silence))
-)
+  (define-advice startup--load-user-init-file (:before (&rest _) init-emacs)
+    (advice-remove #'load-file #'load-file@silence)))
 #+end_src
 
 - Prevent flashing of unstyled modeline at startup
@@ -1912,29 +1883,21 @@ ugly flashes of unstyled Emacs.
 ;;
 ;; Beautify Emacs
 ;;
-;;
-;; Faster to disable these here (before they've been initialized)
-;;
-(setq default-frame-alist '(;;(fullscreen . maximized)
+;; Prevent UI chrome from initializing at all (faster startup + applies to daemon frames)
+(setq default-frame-alist
+      (nconc '((vertical-scroll-bars   . nil)
+               (horizontal-scroll-bars . nil)
+               (menu-bar-lines         . 0)
+               (tool-bar-lines         . 0)
+               ;; Prevent white flash before theme loads
+               (background-color        . "#000000")
+               (foreground-color        . "#ffffff")
+               (ns-appearance           . dark)
+               (ns-transparent-titlebar . t))
+             default-frame-alist))
 
-                            ;; You can turn off scroll bars by uncommenting these lines:
-                            (vertical-scroll-bars . nil)
-                            (horizontal-scroll-bars . nil)
-
-                            ;; Setting the face in here prevents flashes of
-                            ;; color as the theme gets activated
-                            (background-color . "#000000")
-                            (foreground-color . "#ffffff")
-                            (ns-appearance . dark)
-                            (ns-transparent-titlebar . t)))
-
-
+;; Suppress modeline during startup (ensure your modeline package re-enables it in init.el)
 (setq-default mode-line-format nil)
-
-(menu-bar-mode -1)
-(tool-bar-mode -1)
-(scroll-bar-mode -1)
-(horizontal-scroll-bar-mode -1)
 #+end_src
 
 - Garbage Collection fine tuning
@@ -1945,12 +1908,14 @@ After initialization we set sensible GC parameters.
 ;;
 ;; After initialization set the garbage collection threshold to a reasonable value.
 ;;
-(add-hook 'after-init-hook
-          `(lambda ()
-            (setq gc-cons-threshold  psimacs/config/gc-cons-threshold
-                  gc-cons-percentage psimacs/config/gc-cons-percentage)
-            (garbage-collect)
-                  ) t)
+(defun psimacs/early-init/restore-gc ()
+  "Restore normal GC thresholds after startup."
+  (setq gc-cons-threshold  (or psimacs/config/gc-cons-threshold (* 16 1024 1024))
+        gc-cons-percentage (or psimacs/config/gc-cons-percentage 0.1))
+  (run-with-idle-timer 1 nil #'garbage-collect))
+
+;; this is done by gcmc later in setup
+;(add-hook 'after-init-hook #'psimacs/early-init/restore-gc t)
 #+end_src
 
 - Another small optimization concerns on =file-name-handler-alist=
@@ -1960,38 +1925,25 @@ After initialization we set sensible GC parameters.
 
 #+begin_src emacs-lisp :tangle early-init.el
 ;;
-;; Suppress file handlers operations at startup
+;; Suppress file handler operations at startup
 ;;
-(unless (daemonp)
-  ;; `file-name-handler-alist' is consulted on each call to `require' and `load'
-  (let ((old-value (default-toplevel-value 'file-name-handler-alist)))
-    (set-default-toplevel-value
-     'file-name-handler-alist
-     ;; Determine the state of bundled libraries using calc-loaddefs.el.
-     ;; If compressed, retain the gzip handler in `file-name-handler-alist`.
-     ;; If compiled or neither, omit the gzip handler during startup for
-     ;; improved startup and package load time.
-     (if (eval-when-compile
-           (locate-file-internal "calc-loaddefs.el" load-path))
-         nil
-       (list (rassq 'jka-compr-handler old-value))))
-    ;; Ensure the new value persists through any current let-binding.
-    (set-default-toplevel-value 'file-name-handler-alist
-                                file-name-handler-alist)
+(unless noninteractive
+  (let* ((old-value (default-toplevel-value 'file-name-handler-alist))
+         (new-value (if (eval-when-compile
+                          (locate-file-internal "calc-loaddefs.el" load-path))
+                        nil
+                      (when-let ((handler (rassq 'jka-compr-handler old-value)))
+                        (list handler)))))
+    (set-default-toplevel-value 'file-name-handler-alist new-value)
+    (setq file-name-handler-alist new-value)
 
-    ;;
-    ;; After initialization reset the file-name-handler-alist
-    ;;
     (add-hook 'emacs-startup-hook
               (lambda ()
                 "Recover file name handlers."
-                (set-default-toplevel-value
-                 'file-name-handler-alist
-                 ;; Merge instead of overwrite to preserve any changes made
-                 ;; since startup.
-                 (delete-dups (append file-name-handler-alist old-value))))
-              101))
-)
+                (let ((restored (delete-dups (append file-name-handler-alist old-value))))
+                  (set-default-toplevel-value 'file-name-handler-alist restored)
+                  (setq file-name-handler-alist restored)))
+              101)))
 #+end_src
 
 - Disable warnings generated when functions are redefined with defadvice
@@ -2017,16 +1969,20 @@ After initialization we set sensible GC parameters.
 - Debugging on error and message buffer limit
 
 #+begin_src emacs-lisp :tangle early-init.el
-(setq debug-on-error  t                 ; That will open the debugger when the error is raised.
-      message-log-max t                 ; Specifies how many lines to keep in the *Messages* buffer.
-                                        ; The value t means there is no limit on how many lines to keep.
-)
+(setq debug-on-error  t   ; Open debugger if an error occurs during startup
+      message-log-max t)  ; Keep unlimited messages during startup
+
+;; Ensure the debugger is always visible even if inhibit-redisplay was enabled
+(add-hook 'debugger-mode-hook
+          (lambda ()
+            (setq inhibit-redisplay nil
+                  inhibit-message   nil)))
 
 (add-hook 'emacs-startup-hook
           (lambda ()
             (setq debug-on-error nil
-                  eval-expression-debug-on-error nil)
-            ))
+                  eval-expression-debug-on-error nil
+                  message-log-max 10000)))
 #+end_src
 
 - Skip fontification during input
@@ -2229,7 +2185,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
          (found-files-alist ())
          (found-load-dir-alist ()))
     (with-temp-buffer (insert-file-contents orgfile)
-                      (require 'map) ;; needed for map-put
+                      (require 'map)
                       (require 'subr-x)
 
                       (goto-char (point-min))
@@ -2280,8 +2236,8 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                                       "(add-to-list 'load-path (concat user-emacs-directory \"%s\"))\n\n"
                                                       relative-dir))
                                           (add-to-list 'body-list line)
-                                          (map-put found-load-dir-alist dst-dir t)
-                                          )
+                                          (setf (map-elt found-load-dir-alist dst-dir) t)
+                                        )
 
                                         (let ((description " "))
                                           (when (string-match
@@ -2312,7 +2268,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                                             (write-region (point-min)
                                                                           (point-max) dst-file t))
                                           )
-                                        (map-put found-files-alist dst-file t)
+                                        (setf (map-elt found-files-alist dst-file) t)
                                         )
                                       (with-temp-buffer (insert body)
                                                         (insert "\n")
@@ -2717,11 +2673,11 @@ file is setup. It starts with a commentary preamble written to the primary =init
 ;;
 ;; Psimacs has been setup with Emacs 29.2. No suport for older version.
 ;;
-(when (version< emacs-version "29.2")
-    (message "Only tested with Emacs 29.2 and above!"))
+(when (version< emacs-version "31.1")
+    (message "Only tested with Emacs 31.1 and above!"))
 
-(when (version< emacs-version "28.2")
-    (error "This requires Emacs 28.2 and above!"))
+(when (version< emacs-version "30.0")
+    (error "This requires Emacs 30.0 and above!"))
 #+end_src
 
 *Psimacs* splits the configuration into various =init-*.el=-files. This will allow better looking up specific
@@ -2753,7 +2709,8 @@ by the following functions which are actually defined in section [[Frame size an
 If you do not like the =layout= preset, change variable =psimacs/config/default-frame-creation-strategy= according
 to it's documentation string.
 
-#+begin_src emacs-lisp :tangle config/init-config-helper.el :var file-description="Configuration helper"
+#+begin_src emacs-lisp :tangle no
+;; config/init-config-helper.el :var file-description="Configuration helper"
 ;;
 ;; Define initial Emacs frame size and position...
 ;;
@@ -2968,7 +2925,7 @@ to it's documentation string.
 ;;
 ;; Track the current frame creation strategy
 ;;
-(defvar psimacs/config/default-frame-creation-strategy "layout"
+(defvar psimacs/config/default-frame-creation-strategy "center"
   "The strategy that is used for placing and sizing new frames.
 
 Supported strategies are:
@@ -3161,26 +3118,311 @@ Supported strategies are:
 (psimacs/window/apply-frame-creation-strategy)
 #+end_src
 
+#+begin_src emacs-lisp :tangle config/init-config-helper.el :var file-description="Configuration helper"
+(setq frame-resize-pixelwise t)
+(setq window-resize-pixelwise nil)
+
+(defconst psimacs/config/default-frame-offset 20)
+
+(defvar psimacs/config/initial-frame-pos-x  0)
+(defvar psimacs/config/initial-frame-pos-y  0)
+(defvar psimacs/config/initial-frame-size-x 0)
+(defvar psimacs/config/initial-frame-size-y 0)
+
+(defvar psimacs/config/default-frame-pos-x  0)
+(defvar psimacs/config/default-frame-pos-y  0)
+(defvar psimacs/config/default-frame-size-x 0)
+(defvar psimacs/config/default-frame-size-y 0)
+
+(defvar psimacs/config/default-frame-1-pos-x  0)
+(defvar psimacs/config/default-frame-1-pos-y  0)
+(defvar psimacs/config/default-frame-1-size-x 0)
+(defvar psimacs/config/default-frame-1-size-y 0)
+
+(defvar psimacs/config/default-frame-2-pos-x  0)
+(defvar psimacs/config/default-frame-2-pos-y  0)
+(defvar psimacs/config/default-frame-2-size-x 0)
+(defvar psimacs/config/default-frame-2-size-y 0)
+
+(defvar psimacs/config/default-frame-3-pos-x  0)
+(defvar psimacs/config/default-frame-3-pos-y  0)
+(defvar psimacs/config/default-frame-3-size-x 0)
+(defvar psimacs/config/default-frame-3-size-y 0)
+
+(defvar psimacs/config/default-frame-4-pos-x  0)
+(defvar psimacs/config/default-frame-4-pos-y  0)
+(defvar psimacs/config/default-frame-4-size-x 0)
+(defvar psimacs/config/default-frame-4-size-y 0)
+
+(defvar psimacs/config/default-frame-5-pos-x  0)
+(defvar psimacs/config/default-frame-5-pos-y  0)
+(defvar psimacs/config/default-frame-5-size-x 0)
+(defvar psimacs/config/default-frame-5-size-y 0)
+
+(defvar psimacs/config/default-frame-placement-counter 1)
+(defconst psimacs/config/default-frame-placement-counter-max 5)
+
+(defun psimacs/config/first-gui-frame ()
+  "Return the oldest visible GUI frame, or nil if none exists."
+  (seq-find (lambda (f)
+              (and (display-graphic-p f)
+                   (eq (frame-parameter f 'visibility) t)))
+            (reverse (frame-list))))
+
+(defun psimacs/config/calculate_init_frame_position (&optional frame)
+  "Calculate centered initial frame geometry for FRAME's monitor."
+  (when-let* ((monitor  (if (display-graphic-p frame)
+                            (frame-monitor-attributes frame)
+                          (car (display-monitor-attributes-list))))
+              (geometry (alist-get 'geometry monitor))
+              (_width   (nth 2 geometry))
+              (_height  (nth 3 geometry)))
+    (let* ((offset_top    30)
+           (offset_bottom 100)
+           (width/2       (round (/ _width 2)))
+           (main_width    (round (* 50 (/ _width 100))))
+           (main_width/2  (round (/ main_width 2)))
+           (x0_0          (- width/2 main_width/2))
+           (x0_1          (+ width/2 main_width/2))
+           (y0_0          offset_top)
+           (y0_1          (- _height (+ offset_top offset_bottom)))
+           (s0_x          (- x0_1 x0_0))
+           (s0_y          (- y0_1 y0_0)))
+      (setq psimacs/config/initial-frame-pos-x  x0_0
+            psimacs/config/initial-frame-pos-y  y0_0
+            psimacs/config/initial-frame-size-x s0_x
+            psimacs/config/initial-frame-size-y s0_y))))
+
+(defun psimacs/config/calculate_layout_positions ()
+  "Calculate quadrant frame positions around the main GUI frame."
+  (when-let* ((main_frame (psimacs/config/first-gui-frame))
+              (monitor    (frame-monitor-attributes main_frame))
+              (geometry   (alist-get 'geometry monitor))
+              (_width     (nth 2 geometry))
+              (_height    (nth 3 geometry)))
+    (let* ((offset_left   10)
+           (offset_right  10)
+           (delta_x       10)
+           (delta_y       10)
+           (height_factor 0.963)
+           (width_factor  0.980)
+           (delta_x/2     (round (/ delta_x 2)))
+           (delta_y/2     (round (/ delta_y 2)))
+           (s0_x          (frame-outer-width  main_frame))
+           (s0_y          (frame-outer-height main_frame))
+           (x0_0          (frame-parameter main_frame 'left))
+           (y0_0          (frame-parameter main_frame 'top))
+           (x0_1          (+ x0_0 s0_x))
+           (s0_y/2        (/ s0_y 2))
+           (s0_y/2_c      (round (* height_factor (- s0_y/2 delta_y/2))))
+           ;; Quadrant 1: top left
+           (x1_0          offset_left)
+           (x1_1          (- x0_0 delta_x))
+           (y1_0          y0_0)
+           (s1_x          (round (* width_factor (- x1_1 x1_0))))
+           (s1_y          s0_y/2_c)
+           ;; Quadrant 2: bottom left
+           (x2_0          offset_left)
+           (x2_1          (- x0_0 delta_x))
+           (y2_0          (+ y0_0 s0_y/2 delta_y/2))
+           (s2_x          (round (* width_factor (- x2_1 x2_0))))
+           (s2_y          s0_y/2_c)
+           ;; Quadrant 3: top right
+           (x3_0          x0_1)
+           (x3_1          (- _width offset_right delta_x/2))
+           (y3_0          y0_0)
+           (s3_x          (round (* width_factor (- x3_1 x3_0))))
+           (s3_y          s0_y/2_c)
+           ;; Quadrant 4: bottom right
+           (x4_0          x0_1)
+           (x4_1          (- _width offset_right delta_x/2))
+           (y4_0          (+ y0_0 s0_y/2 delta_y/2))
+           (s4_x          (round (* width_factor (- x4_1 x4_0))))
+           (s4_y          s0_y/2_c))
+
+      (setq psimacs/config/default-frame-pos-x    x0_0
+            psimacs/config/default-frame-pos-y    y0_0
+            psimacs/config/default-frame-size-x   s0_x
+            psimacs/config/default-frame-size-y   s0_y
+            psimacs/config/default-frame-1-pos-x  x1_0
+            psimacs/config/default-frame-1-pos-y  y1_0
+            psimacs/config/default-frame-1-size-x s1_x
+            psimacs/config/default-frame-1-size-y s1_y
+            psimacs/config/default-frame-2-pos-x  x2_0
+            psimacs/config/default-frame-2-pos-y  y2_0
+            psimacs/config/default-frame-2-size-x s2_x
+            psimacs/config/default-frame-2-size-y s2_y
+            psimacs/config/default-frame-3-pos-x  x3_0
+            psimacs/config/default-frame-3-pos-y  y3_0
+            psimacs/config/default-frame-3-size-x s3_x
+            psimacs/config/default-frame-3-size-y s3_y
+            psimacs/config/default-frame-4-pos-x  x4_0
+            psimacs/config/default-frame-4-pos-y  y4_0
+            psimacs/config/default-frame-4-size-x s4_x
+            psimacs/config/default-frame-4-size-y s4_y
+            psimacs/config/default-frame-5-pos-x  psimacs/config/initial-frame-pos-x
+            psimacs/config/default-frame-5-pos-y  psimacs/config/initial-frame-pos-y
+            psimacs/config/default-frame-5-size-x psimacs/config/initial-frame-size-x
+            psimacs/config/default-frame-5-size-y psimacs/config/initial-frame-size-y))))
+
+(defvar psimacs/config/default-frame-creation-strategy "center"
+  "The strategy that is used for placing and sizing new frames.")
+
+(defun psimacs/window/set-frame-creation-strategy-layout ()
+  "Set the frame layout creation strategy to `layout'."
+  (interactive)
+  (psimacs/config/calculate_layout_positions)
+  (pcase psimacs/config/default-frame-placement-counter
+    (1 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-1-pos-x
+             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-1-pos-y
+             psimacs/config/default-frame-size-x psimacs/config/default-frame-1-size-x
+             psimacs/config/default-frame-size-y psimacs/config/default-frame-1-size-y))
+    (2 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-2-pos-x
+             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-2-pos-y
+             psimacs/config/default-frame-size-x psimacs/config/default-frame-2-size-x
+             psimacs/config/default-frame-size-y psimacs/config/default-frame-2-size-y))
+    (3 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-3-pos-x
+             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-3-pos-y
+             psimacs/config/default-frame-size-x psimacs/config/default-frame-3-size-x
+             psimacs/config/default-frame-size-y psimacs/config/default-frame-3-size-y))
+    (4 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-4-pos-x
+             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-4-pos-y
+             psimacs/config/default-frame-size-x psimacs/config/default-frame-4-size-x
+             psimacs/config/default-frame-size-y psimacs/config/default-frame-4-size-y))
+    (5 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-5-pos-x
+             psimacs/config/default-frame-5-pos-y  psimacs/config/default-frame-5-pos-y
+             psimacs/config/default-frame-size-x psimacs/config/default-frame-5-size-x
+             psimacs/config/default-frame-size-y psimacs/config/default-frame-5-size-y)))
+  (setq psimacs/config/default-frame-creation-strategy "layout")
+  (message "Switched to frame layout creation strategy."))
+
+(defun psimacs/window/set-frame-creation-strategy-main ()
+  "Set the frame layout creation strategy to `main'."
+  (interactive)
+  (setq psimacs/config/default-frame-pos-x  psimacs/config/initial-frame-pos-x
+        psimacs/config/default-frame-pos-y  psimacs/config/initial-frame-pos-y
+        psimacs/config/default-frame-size-x psimacs/config/initial-frame-size-x
+        psimacs/config/default-frame-size-y psimacs/config/initial-frame-size-y
+        psimacs/config/default-frame-creation-strategy "main")
+  (message "Switched to main frame creation strategy."))
+
+(defun psimacs/window/set-frame-creation-strategy-center ()
+  "Set the frame layout creation strategy to `center'."
+  (interactive)
+  (let* ((_width    (truncate (* psimacs/config/initial-frame-size-x 0.8)))
+         (_height   (truncate (* psimacs/config/initial-frame-size-y 0.8)))
+         (_offset_x (truncate (* (- psimacs/config/initial-frame-size-x _width) 0.5)))
+         (_offset_y (truncate (* (- psimacs/config/initial-frame-size-y _height) 0.5)))
+         (_x        (+ psimacs/config/initial-frame-pos-x _offset_x))
+         (_y        (+ psimacs/config/initial-frame-pos-y _offset_y)))
+    (setq psimacs/config/default-frame-pos-x  _x
+          psimacs/config/default-frame-pos-y  _y
+          psimacs/config/default-frame-size-x _width
+          psimacs/config/default-frame-size-y _height
+          psimacs/config/default-frame-creation-strategy "center")
+    (message "Switched to center frame creation strategy.")))
+
+(defun psimacs/window/set-frame-creation-strategy-system ()
+  "Set the frame layout creation strategy to `system'."
+  (interactive)
+  (setq default-frame-alist (assq-delete-all 'left   default-frame-alist))
+  (setq default-frame-alist (assq-delete-all 'top    default-frame-alist))
+  (setq default-frame-alist (assq-delete-all 'width  default-frame-alist))
+  (setq default-frame-alist (assq-delete-all 'height default-frame-alist))
+  (setq psimacs/config/default-frame-creation-strategy "system")
+  (message "Switched to system frame creation strategy."))
+
+(defun psimacs/window/apply-frame-creation-strategy ()
+  "Apply the current frame creation strategy."
+  (interactive)
+  (pcase psimacs/config/default-frame-creation-strategy
+    ("layout" (psimacs/window/set-frame-creation-strategy-layout))
+    ("main"   (psimacs/window/set-frame-creation-strategy-main))
+    ("center" (psimacs/window/set-frame-creation-strategy-center))
+    ("system" (psimacs/window/set-frame-creation-strategy-system))))
+
+(defun psimacs/window/on-after-make-frame (frame)
+  "Position and size newly created GUI FRAME according to strategy."
+  (when (display-graphic-p frame)
+    ;; In daemon mode, initial-frame-size-x is 0 until the first GUI frame connects
+    (when (<= psimacs/config/initial-frame-size-x 0)
+      (psimacs/config/calculate_init_frame_position frame)
+      (psimacs/window/apply-frame-creation-strategy))
+
+    (unless (string= psimacs/config/default-frame-creation-strategy "system")
+      (when (and (> psimacs/config/default-frame-size-x 0)
+                 (> psimacs/config/default-frame-size-y 0))
+        (set-frame-position frame psimacs/config/default-frame-pos-x  psimacs/config/default-frame-pos-y)
+        (set-frame-size     frame psimacs/config/default-frame-size-x psimacs/config/default-frame-size-y t)))
+
+    (when (string= psimacs/config/default-frame-creation-strategy "layout")
+      (setq psimacs/config/default-frame-placement-counter
+            (1+ psimacs/config/default-frame-placement-counter))
+      (when (> psimacs/config/default-frame-placement-counter psimacs/config/default-frame-placement-counter-max)
+        (setq psimacs/config/default-frame-placement-counter 1)))
+
+    (when (frame-parameter frame 'client)
+      (make-frame-visible frame)
+      (raise-frame frame))
+
+    (psimacs/window/apply-frame-creation-strategy)))
+
+(defun psimacs/window/on-after-delete-frame (_frame)
+  "Decrement layout counter when a frame is deleted."
+  (when (string= psimacs/config/default-frame-creation-strategy "layout")
+    (setq psimacs/config/default-frame-placement-counter
+          (max 1 (1- psimacs/config/default-frame-placement-counter))))
+  (psimacs/window/apply-frame-creation-strategy))
+
+(add-hook 'before-make-frame-hook #'psimacs/window/apply-frame-creation-strategy)
+(add-hook 'after-make-frame-functions #'psimacs/window/on-after-make-frame)
+(add-hook 'after-delete-frame-functions #'psimacs/window/on-after-delete-frame)
+
+;; Setup the initial frame only when running in a GUI (not daemon/terminal)
+(when (display-graphic-p)
+  (psimacs/config/calculate_init_frame_position (selected-frame))
+  (when (and (> psimacs/config/initial-frame-size-x 0)
+             (> psimacs/config/initial-frame-size-y 0))
+    (set-frame-position (selected-frame) psimacs/config/initial-frame-pos-x  psimacs/config/initial-frame-pos-y)
+    (set-frame-size     (selected-frame) psimacs/config/initial-frame-size-x psimacs/config/initial-frame-size-y t))
+  (psimacs/window/apply-frame-creation-strategy))
+#+end_src
+
 ** System constants flags
 
 The following boolean constants are defined for convenience.
 
 #+begin_src emacs-lisp :tangle config/init-config-helper.el
-;;
-;; System constants for convenience
-;;
-(defconst psimacs/system/is-gui-p              (display-graphic-p)                                 "Are we running on a GUI Emacs?")
-(defconst psimacs/system/is-win32-p            (eq system-type 'windows-nt)                        "Are we running on a WinTel system?")
-(defconst psimacs/system/is-linux-p            (eq system-type 'gnu/linux)                         "Are we running on a GNU/Linux system?")
-(defconst psimacs/system/is-mac-p              (eq system-type 'darwin)                            "Are we running on a Mac system?")
-(defconst psimacs/system/is-mac-x-p            (and (display-graphic-p) psimacs/system/is-mac-p)   "Are we running under X on a Mac system?")
-(defconst psimacs/system/is-mac-ns-p           (eq window-system 'ns)                              "Are we running on a GNUstep or Macintosh Cocoa display?")
-(defconst psimacs/system/is-mac-cocoa-p        (featurep 'cocoa)                                   "Are we running with Cocoa on a Mac system?")
-(defconst psimacs/system/is-mac-port-p         (eq window-system 'mac)                             "Are we running a macport build on a Mac system?")
-(defconst psimacs/system/is-linux-x-p          (and (display-graphic-p) psimacs/system/is-linux-p) "Are we running under X on a GNU/Linux system?")
-(defconst psimacs/system/is-cygwin-p           (eq system-type 'cygwin)                            "Are we running on a Cygwin system?")
-(defconst psimacs/system/is-root-p             (string-equal "root" (getenv "USER"))               "Are you using ROOT user?")
+;; Static OS / build checks (safe to evaluate once at startup)
+(defconst psimacs/system/is-win32-p     (eq system-type 'windows-nt)  "Are we running on a Windows system?")
+(defconst psimacs/system/is-linux-p     (eq system-type 'gnu/linux)   "Are we running on a GNU/Linux system?")
+(defconst psimacs/system/is-mac-p       (eq system-type 'darwin)      "Are we running on a Mac system?")
+(defconst psimacs/system/is-cygwin-p    (eq system-type 'cygwin)      "Are we running on a Cygwin system?")
+(defconst psimacs/system/is-mac-cocoa-p (featurep 'cocoa)             "Are we running with Cocoa on a Mac system?")
+(defconst psimacs/system/is-root-p      (eql (user-uid) 0)            "Are you using ROOT user?")
 
+;; Dynamic display checks (daemon-safe: evaluate against the active/target frame)
+(defun psimacs/system/is-gui-p (&optional frame)
+  "Return non-nil if FRAME (or selected frame) is a graphical display."
+  (display-graphic-p frame))
+
+(defun psimacs/system/is-linux-x-p (&optional frame)
+  "Return non-nil if FRAME is running under a GUI on GNU/Linux."
+  (and psimacs/system/is-linux-p (display-graphic-p frame)))
+
+(defun psimacs/system/is-mac-x-p (&optional frame)
+  "Return non-nil if FRAME is running under a GUI on macOS."
+  (and psimacs/system/is-mac-p (display-graphic-p frame)))
+
+(defun psimacs/system/is-mac-ns-p (&optional frame)
+  "Return non-nil if FRAME uses GNUstep or macOS Cocoa (ns)."
+  (eq (framep (or frame (selected-frame))) 'ns))
+
+(defun psimacs/system/is-mac-port-p (&optional frame)
+  "Return non-nil if FRAME uses the Mitsuharu macport backend."
+  (eq (framep (or frame (selected-frame))) 'mac))
+
+;; Version checks
 (defconst emacs/>=27p (>= emacs-major-version 27) "Emacs is 27 or above.")
 (defconst emacs/>=28p (>= emacs-major-version 28) "Emacs is 28 or above.")
 (defconst emacs/>=29p (>= emacs-major-version 29) "Emacs is 29 or above.")
@@ -3189,8 +3431,7 @@ The following boolean constants are defined for convenience.
 (defconst emacs/>=32p (>= emacs-major-version 32) "Emacs is 32 or above.")
 
 (unless emacs/>=30p
-    (error "Psimacs only works with Emacs 30 and newer; you have version %s" emacs-major-version)
-)
+  (error "Psimacs only works with Emacs 30 and newer; you have version %s" emacs-major-version))
 #+end_src
 
 ** Helper functions for assembling folders and files
@@ -3202,23 +3443,21 @@ Some functions to ease the code.
 ;; Helper functions for file and directory handling
 ;;
 (defun psimacs/file-system/concat-directory (dir subdir)
-  "Assemble directory DIR and subdirectory SUBDIR to a new directory."
-  (expand-file-name (file-name-as-directory (concat (file-name-as-directory dir) subdir)))
-  )
+  "Assemble directory DIR and subdirectory SUBDIR to a normalized directory path."
+  (file-name-as-directory (expand-file-name (file-name-concat dir subdir))))
 
 (defun psimacs/file-system/concat-file (dir file)
   "Assemble directory DIR and file FILE."
-  (expand-file-name (concat (file-name-as-directory dir) file))
-  )
+  (expand-file-name (file-name-concat dir file)))
 
 (defun psimacs/file-system/prefer-dropbox-directory (dir)
-  "Evaluate either to the local or to the dropbox pendant directory.
-This functions always prefers DIR on dropbox."
+  "Evaluate either to the local or to the Dropbox directory.
+Prefers DIR on Dropbox when `psimacs/config/synchronize-at-startup' is non-nil."
   (let ((local-dir (psimacs/file-system/concat-directory user-emacs-directory dir))
-        (dropbox-dir (if psimacs/config/synchronize-at-startup
-                         psimacs/config/dropbox-emacs-dir
-                       nil))
-        )
+        (dropbox-dir (and psimacs/config/synchronize-at-startup
+                          (stringp psimacs/config/dropbox-emacs-dir)
+                          (not (string-empty-p psimacs/config/dropbox-emacs-dir))
+                          psimacs/config/dropbox-emacs-dir)))
     (if dropbox-dir
         (psimacs/file-system/concat-directory dropbox-dir dir)
       local-dir)))
@@ -3226,24 +3465,24 @@ This functions always prefers DIR on dropbox."
 (defun psimacs/file-system/copy-files (path pattern destination &optional override override-always)
   "Copy files matching PATTERN in PATH to DESTINATION.
 
-OVERRIDE        : overriding only happens when t
-OVERRIDE-ALWAYS : overriding always happens when t and OVERRIDE is also t"
+OVERRIDE        : overwriting only happens when non-nil
+OVERRIDE-ALWAYS : overwriting always happens when non-nil and OVERRIDE is also non-nil"
   (when (file-directory-p path)
-    (unless (file-exists-p destination)
-      (make-directory destination))
+    (make-directory destination t)
     (when (file-directory-p destination)
       (dolist (f (directory-files path t pattern))
-        (let ( (new-f (concat destination (file-name-nondirectory f))) )
-          (when (or (not (file-exists-p new-f)) (and override (or override-always (file-newer-than-file-p new-f f) )))
-            (copy-file f destination t)
-        )))))
-)
+        (when (file-regular-p f)
+          (let ((new-f (file-name-concat destination (file-name-nondirectory f))))
+            (when (or (not (file-exists-p new-f))
+                      (and override
+                           (or override-always
+                               (file-newer-than-file-p f new-f))))
+              (copy-file f new-f t t))))))))
 
 (defun psimacs/file-system/make-directory (dir)
-  "Create directory DIR if it does not exists yet. Otherwise do nothing."
-    (unless (file-exists-p dir)
-      (make-directory dir t))
-)
+  "Create directory DIR (including parent directories) if it does not exist yet."
+  (unless (file-exists-p dir)
+    (make-directory dir t)))
 #+end_src
 
 ** Helper functions for message printing
@@ -3256,9 +3495,8 @@ Some convenience functions for message printing.
 ;;
 (defun psimacs/config/message-elements-of-list (list)
   "Print each element of LIST to the message buffer on a line of its own."
-  (while list
-    (message (car list))
-    (setq list (cdr list))))
+  (dolist (elem list)
+    (message "%s" elem)))
 #+end_src
 
 ** Helper functions for Info system
@@ -3270,25 +3508,33 @@ Some convenience functions for configuring the Info system.
 ;; Add info file
 ;;
 (defun psimacs/config/add-to-info-system (new-info-file new-info-entry info-dir info-file)
-  "Add file to Info directory and put Info entry into Info file.
+  "Add NEW-INFO-FILE to INFO-DIR and append NEW-INFO-ENTRY to INFO-FILE if absent.
 
-NEW-INFO-FILE  : a new Info file to be added
-NEW-INFO-ENTRY : text region to be added to the Info directory file.
-INFO-DIR       : destination a directory if NEW-INFO-FILE.
-INFO-FILE      : the info directory file into which NEW-INFO-ENTRY will be added."
-  (when (and
-         (file-exists-p new-info-file)
-         (file-directory-p info-dir)
-         ;(file-exists-p info-file)
-        )
-    (let ( (new-info-dst-file (concat info-dir (file-name-nondirectory new-info-file))) )
-      (when (or (not (file-exists-p new-info-dst-file)) (file-newer-than-file-p new-info-file new-info-dst-file))
-        (copy-file new-info-file new-info-dst-file t)
-        (with-temp-buffer (set-buffer-file-coding-system 'utf-8-unix)
-                          (insert new-info-entry)
-                          (write-region (point-min)
-                                        (point-max) info-file t))
-       ))))
+NEW-INFO-FILE  : path to the new .info file to install.
+NEW-INFO-ENTRY : menu entry text to add to INFO-FILE (the Info `dir' file).
+INFO-DIR       : destination directory for NEW-INFO-FILE.
+INFO-FILE      : the Info `dir' file into which NEW-INFO-ENTRY will be added."
+  (when (and (file-exists-p new-info-file)
+             (file-directory-p info-dir))
+    (let ((new-info-dst-file (file-name-concat info-dir (file-name-nondirectory new-info-file))))
+      (when (or (not (file-exists-p new-info-dst-file))
+                (file-newer-than-file-p new-info-file new-info-dst-file))
+        (copy-file new-info-file new-info-dst-file t t)
+        (with-temp-buffer
+          (set-buffer-file-coding-system 'utf-8-unix)
+          (if (file-exists-p info-file)
+              (insert-file-contents info-file)
+            ;; Create a valid minimal Info `dir' header if `info-file' is new
+            (insert "This is the file .../info/dir, which contains the\n"
+                    "topmost node of the Info hierarchy, called (dir)Top.\n\n"
+                    "\x1f\nFile: dir,\tNode: Top\n\n"
+                    "* Menu:\n\n"))
+          (unless (search-forward (string-trim new-info-entry) nil t)
+            (goto-char (point-max))
+            (unless (bolp) (insert "\n"))
+            (insert new-info-entry)
+            (unless (bolp) (insert "\n"))
+            (write-region (point-min) (point-max) info-file nil 'silent)))))))
 #+end_src
 
 ** Miscellaneous Helper functions
@@ -3298,11 +3544,17 @@ INFO-FILE      : the info directory file into which NEW-INFO-ENTRY will be added
 ;; Extract value for a key from a text file
 ;;
 (defun psimacs/config/read-key-value-from-file (key file)
-  (with-temp-buffer
-    (insert-file-contents file)
-    (let ((str (buffer-string)))
-      (when (string-match (concat "^" key "[[:space:]]+\\(.*\\)$") str)
-        (match-string 1 str)))))
+  "Return the value associated with KEY in FILE, or nil if not found."
+  (when (and (stringp key)
+             (stringp file)
+             (file-readable-p file))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (when (re-search-forward
+             (concat "^[[:space:]]*" (regexp-quote key) "[[:space:]]+\\(.*\\)$")
+             nil t)
+        (string-trim (match-string 1))))))
 #+end_src
 
 * Configuration constants
@@ -5578,36 +5830,40 @@ correct parents search path setup. Be explicit. Additionally, synchronize the en
 ;; Explicitely set the environment to the tools that are important. Do not rely on the parent
 ;; environment. Synchronize execution path and the environment search path
 ;;
-(setq exec-path
-      (append `(
-                ,psimacs/config/ssh-env-dir
-                ;,psimacs/config/python-runtime-dir
-                ;,psimacs/config/python-scripts-dir
-                ,psimacs/config/python-venv-runtime-dir
-                ,psimacs/config/java-runtime-dir
-                ,psimacs/config/git-runtime-dir
-                ,psimacs/config/msys-env-runtime-dir
-                ,psimacs/config/msys-runtime-dir
-                ,psimacs/config/pandoc-dir
-                ,psimacs/config/go-grip-dir
-                ;;,psimacs/config/tex-runtime-dir         ; tex is part of msys2
-                ;;,psimacs/config/cmake-runtime-dir       ; cmake is part of msys2
-                ;;,psimacs/config/graphviz-runtime-dir    ; graphviz is part of msys2
-                )
-              exec-path))
+(let* ((custom-paths
+        (seq-filter
+         (lambda (dir)
+           (and (stringp dir)
+                (not (string-empty-p dir))
+                (file-directory-p dir)))
+         (list psimacs/config/ssh-env-dir
+               psimacs/config/python-venv-runtime-dir
+               psimacs/config/java-runtime-dir
+               psimacs/config/git-runtime-dir
+               psimacs/config/msys-env-runtime-dir
+               psimacs/config/msys-runtime-dir
+               psimacs/config/pandoc-dir
+               psimacs/config/go-grip-dir)))
+       (normalized-paths (mapcar #'directory-file-name custom-paths)))
 
-(setenv "PATH" (mapconcat #'identity exec-path path-separator))
+  ;; Prepend valid custom directories to exec-path without duplicates
+  (setq exec-path (delete-dups (append normalized-paths exec-path)))
 
-;;(message (getenv "PATH"))
-;;
+  ;; Export to PATH (excluding Emacs's internal exec-directory)
+  (setenv "PATH"
+          (mapconcat #'identity
+                     (delete-dups
+                      (append normalized-paths
+                              (parse-colon-path (getenv "PATH"))))
+                     path-separator)))
+
 ;; Print the current exec-path to the message buffer
-;;
 (psimacs/config/message-elements-of-list exec-path)
 
 ;;
 ;; Use LSP with plists
 ;;
-(setenv "LSP_USE_PLISTS" "1")
+(setenv "LSP_USE_PLISTS" "true")
 #+end_src
 
 * Package management
@@ -5631,31 +5887,47 @@ The [[https://www.python.org/][Python]] package [[https://pypi.org/project/certi
 allows the evaluation of the generated trustfile.
 
 #+begin_src emacs-lisp :tangle config/init-secure.el
-;;
-;; With curtsy to https://gitlab.com/DiegoVicente/my-emacs/-/tree/master/
-;;
-(let
-    (
-     (trustfile
-      (replace-regexp-in-string
-       "\\\\" "/"
-       (replace-regexp-in-string
-        "\n" ""
-        ;; requires "pip install certifi"
-        (shell-command-to-string (concat psimacs/config/python-runtime-exe " -m certifi"))))
-      )
-     )
+(setq gnutls-verify-error t)
 
-  (setq tls-program (list (format
-                           "gnutls-cli%s --x509cafile %s -p %%p %%h"
-                           (if (eq window-system 'w32) ".exe" "") trustfile)))
+;; On Linux, GnuTLS natively uses the OS certificate store (/etc/ssl/certs/ca-certificates.crt).
+;; Only query and cache Python's `certifi' bundle on Windows/macOS where system CAs are often missed.
+(unless (eq system-type 'gnu/linux)
+  (let* ((cache-file (expand-file-name "certifi-trustfile.cache" psimacs/config/session-dir))
+         (cached-trustfile
+          (when (file-readable-p cache-file)
+            (with-temp-buffer
+              (insert-file-contents cache-file)
+              (string-trim (buffer-string)))))
+         (trustfile
+          (if (and cached-trustfile
+                   (not (string-empty-p cached-trustfile))
+                   (file-readable-p cached-trustfile))
+              cached-trustfile
+            ;; Cache miss or invalid path: query Python once and save to disk
+            (when (and (stringp psimacs/config/python-runtime-exe)
+                       (file-executable-p psimacs/config/python-runtime-exe))
+              (let* ((raw-output
+                      (with-temp-buffer
+                        (when (zerop (call-process psimacs/config/python-runtime-exe
+                                                   nil '(t nil) nil "-m" "certifi"))
+                          (buffer-string))))
+                     (resolved (when raw-output
+                                 (replace-regexp-in-string "\\\\" "/" (string-trim raw-output)))))
+                (when (and resolved
+                           (not (string-empty-p resolved))
+                           (file-readable-p resolved))
+                  (make-directory (file-name-directory cache-file) t)
+                  (with-temp-file cache-file
+                    (insert resolved))
+                  resolved))))))
+    (when trustfile
+      (with-eval-after-load 'gnutls
+        (add-to-list 'gnutls-trustfiles trustfile))
 
-  ;;(message "%s" trustfile)
-  ;;(message "%s" tls-program)
-
-  (setq gnutls-verify-error t)
-  (setq gnutls-trustfiles (list trustfile))
-)
+      (setq tls-program
+            (list (format "gnutls-cli%s --x509cafile %s -p %%p %%h"
+                          (if (eq system-type 'windows-nt) ".exe" "")
+                          (shell-quote-argument trustfile)))))))
 #+end_src
 
 It is important to have added MELPA as an HTTPS site for this secure configuration to work.
@@ -5663,21 +5935,34 @@ It is important to have added MELPA as an HTTPS site for this secure configurati
 The following function allows us to check if this setup is properly done. Thanks again to [[https://gitlab.com/DiegoVicente/my-emacs/-/tree/master/][Diego Vicente]].
 
 #+begin_src emacs-lisp :tangle config/init-secure.el
-;;
-;; Test function with curtsy to https://gitlab.com/DiegoVicente/my-emacs/-/tree/master/
-;;
 (defun psimacs/config/check-tls-config ()
-    "Check for correctness in the TLS configuration for Emacs."
-    (interactive)
-    (let ((bad-hosts
-        (cl-loop for bad in '("https://wrong.host.badssl.com/" "https://self-signed.badssl.com/")
-            if (condition-case _e (url-retrieve bad (lambda (_retrieved) t))
-                (error nil))
-            collect bad)))
-        (if bad-hosts
-            (error (format "TLS misconfigured; retrieved %s ok" bad-hosts))
-        (url-retrieve "https://badssl.com" (lambda (_retrieved) t))))
-)
+  "Verify that Emacs rejects invalid TLS certificates and accepts valid ones."
+  (interactive)
+  (require 'url)
+  (let* ((bad-urls '("https://wrong.host.badssl.com/"
+                     "https://self-signed.badssl.com/"
+                     "https://badssl.com"
+                     "https://badssl.com"))
+         (accepted-bad
+          (cl-loop for bad in bad-urls
+                   for buf = (ignore-errors
+                               (url-retrieve-synchronously bad t t 5))
+                   when buf
+                   for status = (buffer-local-value 'url-http-response-status buf)
+                   do (kill-buffer buf)
+                   when (and status (< status 400))
+                   collect bad)))
+    (when accepted-bad
+      (error "TLS misconfigured; invalid certificates were accepted: %S" accepted-bad))
+
+    (let ((good-buf (url-retrieve-synchronously "https://badssl.com/" t t 5)))
+      (unless good-buf
+        (error "TLS misconfigured; failed to connect to https://badssl.com/"))
+      (let ((status (buffer-local-value 'url-http-response-status good-buf)))
+        (kill-buffer good-buf)
+        (if (and status (< status 400))
+            (message "TLS configuration verified successfully!")
+          (error "TLS misconfigured; unexpected HTTP status %s from badssl.com" status))))))
 #+end_src
 
 ** Straight package manager
@@ -5690,13 +5975,10 @@ To get running at all, the [[https://github.com/radian-software/straight.el][Str
 /Getting Started/ section.
 
 #+begin_src emacs-lisp :tangle config/init-package-manager.el :var file-description="Package manager"
-
-;;
-;; Packages will only be rebuilt when metadata (e.g. the recipe or the Emacs version) changes,
-;; or when you manually invoke M-x straight-rebuild-package or M-x straight-rebuild-all.
-;; https://www.reddit.com/r/emacs/comments/tb6vvt/decrease_emacs_launch_time_when_using_straightel/
-;;
-(setq straight-check-for-modifications nil)
+;; Skip scanning straight/repos/ at startup for fastest launch time.
+;; Run `M-x straight-rebuild-package' manually if you edit a repo directly.
+(setq straight-check-for-modifications nil
+      straight-use-package-by-default t)
 
 ;;
 ;; bootstrap package straight.el
@@ -5709,12 +5991,19 @@ To get running at all, the [[https://github.com/radian-software/straight.el][Str
             user-emacs-directory)))
       (bootstrap-version 7))
   (unless (file-exists-p bootstrap-file)
-    (with-current-buffer
-        (url-retrieve-synchronously
-         "https://raw.githubusercontent.com/radian-software/straight.el/develop/install.el"
-         'silent 'inhibit-cookies)
-      (goto-char (point-max))
-      (eval-print-last-sexp)))
+    (let ((buf (url-retrieve-synchronously
+                "https://raw.githubusercontent.com/radian-software/straight.el/develop/install.el"
+                'silent 'inhibit-cookies 15)))
+      (unless buf
+        (error "Failed to download straight.el install.el"))
+      (unwind-protect
+          (with-current-buffer buf
+            (unless (equal (buffer-local-value 'url-http-response-status buf) 200)
+              (error "HTTP %s while downloading straight.el install.el"
+                     (buffer-local-value 'url-http-response-status buf)))
+            (goto-char (point-max))
+            (eval-print-last-sexp))
+        (kill-buffer buf))))
   (load bootstrap-file nil 'nomessage))
 #+end_src
 
@@ -5739,15 +6028,6 @@ Customize =straight-use-package-by-default= to make it so that =:straight t= is 
 override it with =:straight nil=.
 
 Specifying =:straight t= is unnecessary if you set =straight-use-package-by-default= to a non-nil value.
-
-#+begin_src emacs-lisp :tangle config/init-package-manager.el
-;;
-;; No more ':straight t' necessary anymore
-;;
-(defvar straight-use-package-by-default)
-(setq straight-use-package-by-default t)
-;(setq straight-fix-flycheck t)
-#+end_src
 
 Any code that relates to /[[https://wikemacs.org/wiki/Package.el][package.el]]/ should be removed; for example, references to =package-initialize=,
 =package-archives=, and (if you're using =use-package=) =:ensure= or =use-package-always-ensure=.
@@ -5780,47 +6060,35 @@ libraries are both byte-compiled and native-compiled.
 
 #+begin_src emacs-lisp :tangle config/init-package-manager.el
 (use-package compile-angel
-  :ensure t
   :demand t
   :config
-      ;; Set `compile-angel-verbose' to nil to disable compile-angel messages.
-      ;; (When set to nil, compile-angel won't show which file is being compiled.)
-      ;;(setq compile-angel-verbose t)
-      (setq compile-angel-verbose nil)
+  (setq compile-angel-verbose nil
+        compile-angel-display-buffer nil
+        compile-angel-enable-byte-compile t
+        compile-angel-enable-native-compile t)
 
-      ;; Display the *Compile-Log* buffer (Set it to t while writing elisp)
-      (setq compile-angel-display-buffer nil)
+  ;; Exclude init files and sensitive/problematic files from compilation
+  (push "/init.el" compile-angel-excluded-files)
+  (push "/early-init.el" compile-angel-excluded-files)
+  (push "/lisp/org/org-element.el" compile-angel-excluded-files)
 
-      ;; Uncomment the line below to compile automatically when an Elisp file is saved
-      (add-hook 'emacs-lisp-mode-hook #'compile-angel-on-save-local-mode)
+  (push "[/\\\\]config[/\\\\]init-.*\\.el$" compile-angel-excluded-files-regexps)
+  (push "[/\\\\]straight[/\\\\]build[/\\\\]else-.*\\.el$" compile-angel-excluded-files-regexps)
+  (push "[/\\\\]straight[/\\\\]repos[/\\\\]" compile-angel-excluded-files-regexps)
 
-      ;; The following directive prevents compile-angel from compiling your init files
-      (push "/init.el" compile-angel-excluded-files)
-      (push "/early-init.el" compile-angel-excluded-files)
-      (push "/lisp/org/org-element.el")
+  (with-eval-after-load "savehist"
+    (push (concat "/" (file-name-nondirectory savehist-file))
+          compile-angel-excluded-files))
 
-      (push "/config/init-.*\\.el$" compile-angel-excluded-files-regexps)
-      (push "/straight/build/else-.*\\.el$" compile-angel-excluded-files-regexps)
+  (with-eval-after-load "recentf"
+    (push (concat "/" (file-name-nondirectory recentf-save-file))
+          compile-angel-excluded-files))
 
-      ;; Ensure that the value of `savehist-file` is updated before proceeding
-      (with-eval-after-load "savehist"
-        (push (concat "/" (file-name-nondirectory savehist-file))
-              compile-angel-excluded-files))
+  ;; Compile personal Elisp files automatically when saved
+  (add-hook 'emacs-lisp-mode-hook #'compile-angel-on-save-local-mode)
 
-      ;; Ensure that the value of `recentf-save-file` is updated before proceeding
-      (with-eval-after-load "recentf"
-        (push (concat "/" (file-name-nondirectory recentf-save-file))
-              compile-angel-excluded-files))
-
-      ;; A global mode that compiles .el files before they are loaded
-      ;; using `load' or `require'.
-      (compile-angel-on-load-mode)
-      ;(compile-angel-on-save-mode)
-
-      ;; Enable both byte compilation and native compilation (default)
-      (setq compile-angel-enable-byte-compile t)
-      (setq compile-angel-enable-native-compile t)
-)
+  ;; Enable global on-load compilation AFTER all exclusions and flags are set
+  (compile-angel-on-load-mode 1))
 #+end_src
 
 *** Provide the diminish.el package
@@ -5836,8 +6104,8 @@ installed, the =:diminish= keyword does nothing.
 (use-package diminish
   :demand t
   :config
-        (diminish 'org-indent-mode)
-)
+  (with-eval-after-load 'org-indent
+    (diminish 'org-indent-mode)))
 #+end_src
 
 *** Provide the dim.el package
@@ -6064,24 +6332,21 @@ not be using gcmh at all.
 ;; Use the garbage collector magic hack
 ;;
 (use-package gcmh
-    :diminish
-    :custom
-        (gcmh-auto-idle-delay-factor 20)  ;; Factor to compute the idle delay when in idle-delay auto mode.
-                                          ;; The idle delay will be `gcmh-auto-idle-delay-factor' times the
-                                          ;; time the last non idle garbage collection time.
-        (gcmh-idle-delay 'auto)           ;; Idle time to wait in seconds before triggering GC.
-                                          ;; If `auto' this is auto computed based on
-                                          ;; `gcmh-auto-idle-delay-factor'.
+  :diminish gcmh-mode
+  :custom
+  (gcmh-auto-idle-delay-factor 20)  ;; Factor to compute the idle delay when in idle-delay auto mode.
+                                    ;; The idle delay will be `gcmh-auto-idle-delay-factor' times the
+                                    ;; time the last non idle garbage collection time.
+  (gcmh-idle-delay 'auto)           ;; Idle time to wait in seconds before triggering GC.
+                                    ;; If `auto' this is auto computed based on
+                                    ;; `gcmh-auto-idle-delay-factor'.
 
-        (gcmh-verbose nil)                ;; If t, print a message when garbage collecting.
+  (gcmh-verbose nil)                ;; If t, print a message when garbage collecting.
 
-
-        (gcmh-low-cons-threshold  psimacs/config/gc-low-cons-threshold)   ;; This is the GC threshold used while idling.
-        (gcmh-high-cons-threshold psimacs/config/gc-high-cons-threshold)  ;; This should be set to a value that makes GC
-                                                                          ;; unlikely but does not cause OS paging.
-    :hook
-        (emacs-startup . gcmh-mode)
-)
+  (gcmh-low-cons-threshold  psimacs/config/gc-low-cons-threshold)   ;; This is the GC threshold used while idling.
+  (gcmh-high-cons-threshold psimacs/config/gc-high-cons-threshold)  ;; This should be set to a value that makes GC
+                                                                    ;; unlikely but does not cause OS paging.
+  :hook (emacs-startup . gcmh-mode))
 #+end_src
 
 *** Process data exchange
@@ -6133,45 +6398,40 @@ Basically, we stay with the default *Emacs* keyboard configuration. We swallow t
 keys as far as possible. We will use them for =<super>= and =<hyper>= prefix keys for *Psimacs* own key bindings.
 
 #+begin_src emacs-lisp :tangle config/init-basic-system.el
-(if psimacs/system/is-win32-p
-      (progn
-        ;;
-        ;; Base keyboard configuration: Stay with the defaults, but swallow <lwindow>, <rwindow> ans <apps> if possible
-        ;;
-        (setq w32-alt-is-meta t                ;; The meta modifier is interpreted as the Alt key (the default)
-              ;;w32-register-hot-key [M-tab]   ;; Allow a key sequence M-tab to be seen by Emacs instead of being grabbed by
-                                               ;; Windows. Normal Windows handling is probably the better option :-)
+(when psimacs/system/is-win32-p
+  ;;
+  ;; Base keyboard configuration: Stay with the defaults, but swallow <lwindow>, <rwindow> ans <apps> if possible
+  ;;
+  (setq w32-alt-is-meta t                ;; The meta modifier is interpreted as the Alt key (the default)
+                                         ;;w32-register-hot-key [M-tab]   ;; Allow a key sequence M-tab to be seen by Emacs instead of being grabbed by
+                                         ;; Windows. Normal Windows handling is probably the better option :-)
 
 
 
-              ;;w32-capslock-is-shiftlock t    ;; The CapsLock key will affect non-character keys as well, as if you pressed
-                                               ;; the Shift key while typing the non-character key.
+        ;;w32-capslock-is-shiftlock t    ;; The CapsLock key will affect non-character keys as well, as if you pressed
+                                         ;; the Shift key while typing the non-character key.
 
-              w32-enable-caps-lock t           ;; If the variable w32-enable-caps-lock is set to a nil value, the CapsLock
-                                               ;; key produces the symbol capslock instead of the shifted version of they keys.
-                                               ;; The default value is t.
+        w32-enable-caps-lock t           ;; If the variable w32-enable-caps-lock is set to a nil value, the CapsLock
+                                         ;; key produces the symbol capslock instead of the shifted version of they keys.
+                                         ;; The default value is t.
 
-              w32-enable-num-lock t            ;; If w32-enable-num-lock is nil, the NumLock key will produce the symbol
-                                               ;; kp-numlock. The default is t, which causes NumLock to work as expected:
-                                               ;; toggle the meaning of the keys on the numeric keypad.
+        w32-enable-num-lock t            ;; If w32-enable-num-lock is nil, the NumLock key will produce the symbol
+                                         ;; kp-numlock. The default is t, which causes NumLock to work as expected:
+                                         ;; toggle the meaning of the keys on the numeric keypad.
 
-              32-recognize-altgr t             ;; Whether the <AltGr> key (if it exists on your keyboard), or its equivalent,
-                                               ;; the combination of the right <Alt> and left <Ctrl> keys pressed together,
-                                               ;; is recognized as the <AltGr> key. The default is t, which means these keys
-                                               ;; produce AltGr; setting it to nil causes <AltGr> or the equivalent key
-                                               ;; combination to be interpreted as the combination of <Ctrl> and <Meta>
-                                               ;; modifiers.
+        w32-recognize-altgr t            ;; Whether the <AltGr> key (if it exists on your keyboard), or its equivalent,
+                                         ;; the combination of the right <Alt> and left <Ctrl> keys pressed together,
+                                         ;; is recognized as the <AltGr> key. The default is t, which means these keys
+                                         ;; produce AltGr; setting it to nil causes <AltGr> or the equivalent key
+                                         ;; combination to be interpreted as the combination of <Ctrl> and <Meta>
+                                         ;; modifiers.
 
-              w32-pass-lwindow-to-system nil   ;; the <lwindow> key is silently swallowed by Emacs, and not passed to Windows.
-              w32-pass-rwindow-to-system nil   ;; the <rwindow> key is silently swallowed by Emacs, and not passed to Windows.
-              w32-pass-apps-to-system nil      ;; the    <apps> key is silently swallowed by Emacs, and not passed to Windows.
+        w32-pass-lwindow-to-system nil   ;; the <lwindow> key is silently swallowed by Emacs, and not passed to Windows.
+        w32-pass-rwindow-to-system nil   ;; the <rwindow> key is silently swallowed by Emacs, and not passed to Windows.
+        w32-pass-apps-to-system nil      ;; the    <apps> key is silently swallowed by Emacs, and not passed to Windows.
 
-              w32-scroll-lock-modifier nil     ;; Do not specialize the scroll lock key
-        )
-      )
-    (progn
-      nil
-    )
+        w32-scroll-lock-modifier nil     ;; Do not specialize the scroll lock key
+  )
 )
 #+end_src
 
@@ -7113,7 +7373,7 @@ References:
 ;
 ;(if psimacs/system/is-win32-p
 ;    (progn
-;      (when (and psimacs/system/is-gui-p
+;      (when (and (psimacs/system/is-gui-p)
 ;                 (or (not psimacs/config/found-server-file)
 ;                     (not (file-exists-p psimacs/config/found-server-file))
 ;                     (equal psimacs/config/found-server-file psimacs/config/server-file)))
@@ -7141,7 +7401,7 @@ References:
 ;    )
 ;  ;; else linux ...
 ;  (unless (daemonp)
-;    (when psimacs/system/is-gui-p
+;    (when (psimacs/system/is-gui-p)
 ;      (require 'server)
 ;      (unless (server-running-p)
 ;        (message "server-start")
@@ -7255,7 +7515,7 @@ References:
         ;; On linux only the bare minimum is done.
         ;;
         (unless (daemonp)
-            (when psimacs/system/is-gui-p
+            (when (psimacs/system/is-gui-p)
                 ;;
                 ;; Load package
                 ;;
@@ -8012,14 +8272,17 @@ anymore. Instead *Psimacs* uses the =indent-bars= package on default.
 ;; highlight-indent-guides
 ;;
 (use-package highlight-indent-guides
-  ;:hook ((prog-mode . (lambda ()
-  ;                    (highlight-indent-guides-mode)
-  ;                   (highlight-indent-guides-auto-set-faces))))
   :custom
       (highlight-indent-guides-auto-odd-face-perc 5)
   :config
       (setq highlight-indent-guides-method 'character
             highlight-indent-guides-responsive 'top)
+
+  ;    (add-hook 'prog-mode-hook (lambda ()
+  ;                  (highlight-indent-guides-mode)
+  ;                  (highlight-indent-guides-auto-set-faces)
+  ;                 )
+  ;              )
 )
 #+end_src
 
@@ -8034,35 +8297,33 @@ in *Emacs*, with optional tree-sitter enhancement.
 ;;
 (use-package indent-bars
   :straight (indent-bars :host github :repo "jdtsmith/indent-bars")
-  :hook
-    (prog-mode . (lambda ()
-                    (when (and (not (member major-mode '(emacs-lisp-mode scheme-mode lisp-mode)))
-                               (display-graphic-p))
-                      (indent-bars-mode 1)
-                    )))
-  :config
-    (setq indent-bars-treesit-support t
-          indent-bars-treesit-ignore-blank-lines-types '("module")
-          indent-bars-treesit-wrap '((c argument_list parameter_list init_declarator)
-                                     (python
-                                      argument_list parameters ; for python, as an example
-                                      list
-                                      list_comprehension
-                                      dictionary
-                                      dictionary_comprehension
-                                      parenthesized_expression
-                                      subscript))
-    )
-    (setq indent-bars-no-descend-string t
-          indent-bars-color '(highlight :face-bg t :blend 0.15)
-          indent-bars-pattern "."
-          indent-bars-width-frac 0.1
-          indent-bars-pad-frac 0.1
-          indent-bars-zigzag nil
-          indent-bars-color-by-depth '(:regexp "outline-\\([0-9]+\\)" :blend 1) ; blend=1: blend with BG only
-          indent-bars-highlight-current-depth '(:blend 0.5) ; pump up the BG blend on current
-          indent-bars-display-on-blank-lines t
-    )
+  :init
+    (defun psimacs/config/maybe-enable-indent-bars ()
+      (when (and (not (derived-mode-p 'lisp-data-mode 'scheme-mode))
+                 (display-graphic-p))
+        (indent-bars-mode 1)))
+  :hook (prog-mode . psimacs/config/maybe-enable-indent-bars)
+  :custom
+    (indent-bars-treesit-support t)
+    (indent-bars-treesit-ignore-blank-lines-types '("module"))
+    (indent-bars-treesit-wrap '((c argument_list parameter_list init_declarator)
+                                (python
+                                 argument_list parameters
+                                 list
+                                 list_comprehension
+                                 dictionary
+                                 dictionary_comprehension
+                                 parenthesized_expression
+                                 subscript)))
+    (indent-bars-no-descend-string t)
+    (indent-bars-color '(highlight :face-bg t :blend 0.15))
+    (indent-bars-pattern ".")
+    (indent-bars-width-frac 0.1)
+    (indent-bars-pad-frac 0.1)
+    (indent-bars-zigzag nil)
+    (indent-bars-color-by-depth '(:regexp "outline-\\([0-9]+\\)" :blend 1))
+    (indent-bars-highlight-current-depth '(:blend 0.5))
+    (indent-bars-display-on-blank-lines t)
 )
 #+end_src
 
@@ -9444,6 +9705,562 @@ See also: [[http://ergoemacs.org/emacs/emacs_pretty_lambda.html][About prettify-
 ;;
 (use-package prog-mode ; Contains pretty-symbols-mode
     :straight nil
+    :init
+      (defun psimacs/config/setup-prettify-symbols ()
+        (setq prettify-symbols-compose-predicate #'psimacs/config/prettify-symbols-compose-p)
+        (mapc (lambda (pair) (push pair prettify-symbols-alist))
+          '(;; Psimacs
+            ("psimacs" . ?𝝍)
+            ;; Greek Letters
+            ("ALPHA"   . ?𝜜)
+            ("Alpha"  . ?𝛢)
+            ("alpha"  . ?𝜶)
+            ("ALPHA1" . ?𝜜)
+            ("ALPHA2" . ?𝞐)
+            ("ALPHA3" . ?𝚨)
+            ("ALPHA4" . ?𝝖)
+            ("Alpha1" . ?𝛢)
+            ("Alpha2" . ?Α)
+            ("alpha1" . ?𝜶)
+            ("alpha2" . ?𝞪)
+            ("alpha3" . ?𝛂)
+            ("alpha4" . ?𝝰)
+            ("alpha5" . ?𝛼)
+            ("alpha6" . ?α)
+
+            ("BETA"  . ?𝜝)
+            ("Beta"  . ?𝛣)
+            ("beta"  . ?𝜷)
+            ("BETA1" . ?𝜝)
+            ("BETA2" . ?𝞑)
+            ("BETA3" . ?𝚩)
+            ("BETA4" . ?𝝗)
+            ("Beta1" . ?𝛣)
+            ("Beta2" . ?Β)
+            ("beta1" . ?𝜷)
+            ("beta2" . ?𝞫)
+            ("beta3" . ?𝛃)
+            ("beta4" . ?𝝱)
+            ("beta5" . ?𝛽)
+            ("beta6" . ?β)
+
+            ("GAMMA"  . ?𝜞)
+            ("Gamma"  . ?𝛤)
+            ("gamma"  . ?𝜸)
+            ("GAMMA1" . ?𝜞)
+            ("GAMMA2" . ?𝞒)
+            ("GAMMA3" . ?𝚪)
+            ("GAMMA4" . ?𝝘)
+            ("Gamma1" . ?𝛤)
+            ("Gamma2" . ?Γ)
+            ("gamma1" . ?𝜸)
+            ("gamma2" . ?𝞬)
+            ("gamma3" . ?𝛄)
+            ("gamma4" . ?𝝲)
+            ("gamma5" . ?𝛾)
+            ("gamma6" . ?γ)
+
+            ("DELTA"  . ?𝜟)
+            ("Delta"  . ?𝛥)
+            ("delta"  . ?𝜹)
+            ("DELTA1" . ?𝜟)
+            ("DELTA2" . ?𝞓)
+            ("DELTA3" . ?𝚫)
+            ("DELTA4" . ?𝝙)
+            ("Delta1" . ?𝛥)
+            ("Delta2" . ?Δ)
+            ("delta1" . ?𝜹)
+            ("delta2" . ?𝞭)
+            ("delta3" . ?𝛅)
+            ("delta4" . ?𝝳)
+            ("delta5" . ?𝛿)
+            ("delta6" . ?δ)
+
+            ("EPSILON"  . ?𝜠)
+            ("Epsilon"  . ?𝛦)
+            ("epsilon"  . ?𝜺)
+            ("EPSILON1" . ?𝜠)
+            ("EPSILON2" . ?𝞔)
+            ("EPSILON3" . ?𝚬)
+            ("EPSILON4" . ?𝝚)
+            ("Epsilon1" . ?𝛦)
+            ("Epsilon2" . ?Ε)
+            ("epsilon1" . ?𝜺)
+            ("epsilon2" . ?𝞮)
+            ("epsilon3" . ?𝛆)
+            ("epsilon4" . ?𝝴)
+            ("epsilon5" . ?𝜀)
+            ("epsilon6" . ?ε)
+
+            ("ZETA"  . ?𝜡)
+            ("Zeta"  . ?𝛧)
+            ("zeta"  . ?𝜻)
+            ("ZETA1" . ?𝜡)
+            ("ZETA2" . ?𝞕)
+            ("ZETA3" . ?𝚭)
+            ("ZETA4" . ?𝝛)
+            ("Zeta1" . ?𝛧)
+            ("Zeta2" . ?Ζ)
+            ("zeta1" . ?𝜻)
+            ("zeta2" . ?𝞯)
+            ("zeta3" . ?𝛇)
+            ("zeta4" . ?𝝵)
+            ("zeta5" . ?𝜁)
+            ("zeta6" . ?ζ)
+
+            ("ETA"  . ?𝜢)
+            ("Eta"  . ?𝛨)
+            ("eta"  . ?𝜼)
+            ("ETA1" . ?𝜢)
+            ("ETA2" . ?𝞖)
+            ("ETA3" . ?𝚮)
+            ("ETA4" . ?𝝜)
+            ("Eta1" . ?𝛨)
+            ("Eta2" . ?Η)
+            ("eta1" . ?𝜼)
+            ("eta2" . ?𝞰)
+            ("eta3" . ?𝛈)
+            ("eta4" . ?𝝶)
+            ("eta5" . ?𝜂)
+            ("eta6" . ?η)
+
+            ("THETA"  . ?𝜣)
+            ("Theta"  . ?𝛩)
+            ("theta"  . ?𝝑)
+            ("THETA1" . ?𝜣)
+            ("THETA2" . ?𝞗)
+            ("THETA3" . ?𝚯)
+            ("THETA4" . ?𝝝)
+            ("Theta1" . ?𝛩)
+            ("Theta2" . ?Θ)
+            ("theta1" . ?𝜽)
+            ("theta2" . ?𝟅)
+            ("theta3" . ?𝞱)
+            ("theta4" . ?𝛝)
+            ("theta5" . ?𝛉)
+            ("theta6" . ?𝞋)
+            ("theta7" . ?𝝷)
+            ("theta8" . ?𝜗)
+            ("theta9" . ?𝜃)
+            ("theta0" . ?θ)
+
+            ("IOTA"  . ?𝜤)
+            ("Iota"  . ?𝛪)
+            ("iota"  . ?𝜾)
+            ("IOTA1" . ?𝜤)
+            ("IOTA2" . ?𝞘)
+            ("IOTA3" . ?𝚰)
+            ("IOTA4" . ?𝝞)
+            ("Iota1" . ?𝛪)
+            ("Iota2" . ?Ι)
+            ("iota1" . ?𝜾)
+            ("iota2" . ?𝞲)
+            ("iota3" . ?𝛊)
+            ("iota4" . ?𝝸)
+            ("iota5" . ?𝜄)
+            ("iota6" . ?ι)
+
+            ("KAPPA"  . ?𝜥)
+            ("Kappa"  . ?𝛫)
+            ("kappa"  . ?𝜿)
+            ("KAPPA1" . ?𝜥)
+            ("KAPPA2" . ?𝞙)
+            ("KAPPA3" . ?𝚱)
+            ("KAPPA4" . ?𝝟)
+            ("Kappa1" . ?𝛫)
+            ("Kappa2" . ?Κ)
+            ("kappa1" . ?𝝒)
+            ("kappa2" . ?𝞳)
+            ("kappa3" . ?𝟆)
+            ("kappa4" . ?𝛋)
+            ("kappa5" . ?𝛞)
+            ("kappa6" . ?𝝹)
+            ("kappa7" . ?𝞌)
+            ("kappa8" . ?𝜅)
+            ("kappa9" . ?𝜘)
+            ("kappa0" . ?κ)
+
+            ("LAMBDA"  . ?𝜦)
+            ("Lambda"  . ?𝛬)
+            ("lambda"  . ?𝝀)
+            ("LAMBDA1" . ?𝜦)
+            ("LAMBDA2" . ?𝞚)
+            ("LAMBDA3" . ?𝚲)
+            ("LAMBDA4" . ?𝝠)
+            ("Lambda1" . ?𝛬)
+            ("Lambda2" . ?Λ)
+            ("lambda1" . ?𝝀)
+            ("lambda2" . ?𝞴)
+            ("lambda3" . ?𝛌)
+            ("lambda4" . ?𝝺)
+            ("lambda5" . ?𝜆)
+            ("lambda6" . ?λ)
+
+            ("MU"  . ?𝜧)
+            ("Mu"  . ?𝛭)
+            ("mu"  . ?𝝁)
+            ("MU1" . ?𝜧)
+            ("MU2" . ?𝞛)
+            ("MU3" . ?𝚳)
+            ("MU4" . ?𝝡)
+            ("Mu1" . ?𝛭)
+            ("Mu2" . ?Μ)
+            ("mu1" . ?𝝁)
+            ("mu2" . ?𝞵)
+            ("mu3" . ?𝛍)
+            ("mu4" . ?𝝻)
+            ("mu5" . ?𝜇)
+            ("mu6" . ?μ)
+
+            ("NU"  . ?𝜨)
+            ("Nu"  . ?𝛮)
+            ("nu"  . ?𝝂)
+            ("NU1" . ?𝜨)
+            ("NU2" . ?𝞜)
+            ("NU3" . ?𝚴)
+            ("NU4" . ?𝝢)
+            ("Nu1" . ?𝛮)
+            ("Nu2" . ?Ν)
+            ("nu1" . ?𝝂)
+            ("nu2" . ?𝞶)
+            ("nu3" . ?𝛎)
+            ("nu4" . ?𝝼)
+            ("nu5" . ?𝜈)
+            ("nu6" . ?ν)
+
+            ("XI"  . ?𝜩)
+            ("Xi"  . ?𝛯)
+            ("xi"  . ?𝝃)
+            ("XI1" . ?𝜩)
+            ("XI2" . ?𝞝)
+            ("XI3" . ?𝚵)
+            ("XI4" . ?𝝣)
+            ("Xi1" . ?𝛯)
+            ("Xi2" . ?Ξ)
+            ("xi1" . ?𝝃)
+            ("xi2" . ?𝞷)
+            ("xi3" . ?𝛏)
+            ("xi4" . ?𝝽)
+            ("xi5" . ?𝜉)
+            ("xi6" . ?ξ)
+
+            ("OMICRON"  . ?𝜪)
+            ("Omicron"  . ?𝛰)
+            ("omicron"  . ?𝝄)
+            ("OMICRON1" . ?𝜪)
+            ("OMICRON2" . ?𝞞)
+            ("OMICRON3" . ?𝚶)
+            ("OMICRON4" . ?𝝤)
+            ("Omicron1" . ?𝛰)
+            ("Omicron2" . ?Ο)
+            ("omicron1" . ?𝝄)
+            ("omicron2" . ?𝞸)
+            ("omicron3" . ?𝛐)
+            ("omicron4" . ?𝝾)
+            ("omicron5" . ?𝜊)
+            ("omicron6" . ?ο)
+
+            ("PI"  . ?𝜫)
+            ("Pi"  . ?𝛱)
+            ("pi"  . ?𝝅)
+            ("PI1" . ?𝜫)
+            ("PI2" . ?𝞟)
+            ("PI3" . ?𝚷)
+            ("PI4" . ?𝝥)
+            ("Pi1" . ?𝛱)
+            ("Pi2" . ?Π)
+            ("pi1" . ?𝝅)
+            ("pi2" . ?𝞹)
+            ("pi3" . ?𝛑)
+            ("pi4" . ?𝝿)
+            ("pi5" . ?𝜋)
+            ("pi6" . ?π)
+
+            ("RHO"  . ?𝜬)
+            ("Rho"  . ?𝛲)
+            ("rho"  . ?𝝔)
+            ("RHO1" . ?𝜬)
+            ("RHO2" . ?𝞠)
+            ("RHO3" . ?𝚸)
+            ("RHO4" . ?𝝦)
+            ("Rho1" . ?𝛲)
+            ("Rho2" . ?Ρ)
+            ("rho1" . ?𝝆)
+            ("rho2" . ?𝟈)
+            ("rho3" . ?𝞺)
+            ("rho4" . ?𝛠)
+            ("rho5" . ?𝛒)
+            ("rho6" . ?𝞎)
+            ("rho7" . ?𝞀)
+            ("rho8" . ?𝜚)
+            ("rho9" . ?𝜌)
+            ("rho0" . ?ρ)
+
+            ("SIGMA"  . ?𝜮)
+            ("Sigma"  . ?𝛴)
+            ("sigma"  . ?𝝈)
+            ("SIGMA1" . ?𝜮)
+            ("SIGMA2" . ?𝞢)
+            ("SIGMA3" . ?𝚺)
+            ("SIGMA4" . ?𝝨)
+            ("Sigma1" . ?𝛴)
+            ("Sigma2" . ?Σ)
+            ("sigma1" . ?𝝈)
+            ("sigma2" . ?𝞼)
+            ("sigma3" . ?𝛔)
+            ("sigma4" . ?𝞂)
+            ("sigma5" . ?𝜎)
+            ("sigma6" . ?σ)
+
+            ("TAU"  . ?𝜯)
+            ("Tau"  . ?𝛵)
+            ("tau"  . ?𝝉)
+            ("TAU1" . ?𝜯)
+            ("TAU2" . ?𝞣)
+            ("TAU3" . ?𝚻)
+            ("TAU4" . ?𝝩)
+            ("Tau1" . ?𝛵)
+            ("Tau2" . ?Τ)
+            ("tau1" . ?𝝉)
+            ("tau2" . ?𝞽)
+            ("tau3" . ?𝛕)
+            ("tau4" . ?𝞃)
+            ("tau5" . ?𝜏)
+            ("tau6" . ?τ)
+
+            ("UPSILON"  . ?𝜰)
+            ("Upsilon"  . ?𝛶)
+            ("upsilon"  . ?𝝊)
+            ("UPSILON1" . ?𝜰)
+            ("UPSILON2" . ?𝞤)
+            ("UPSILON3" . ?𝚼)
+            ("UPSILON4" . ?𝝪)
+            ("Upsilon1" . ?𝛶)
+            ("Upsilon2" . ?Υ)
+            ("upsilon1" . ?𝝊)
+            ("upsilon2" . ?𝞾)
+            ("upsilon3" . ?𝛖)
+            ("upsilon4" . ?𝞄)
+            ("upsilon5" . ?𝜐)
+            ("upsilon6" . ?υ)
+
+            ("PHI"  . ?𝜱)
+            ("Phi"  . ?𝛷)
+            ("phi"  . ?𝝋)
+            ("PHI1" . ?𝜱)
+            ("PHI2" . ?𝞥)
+            ("PHI3" . ?𝚽)
+            ("PHI4" . ?𝝫)
+            ("Phi1" . ?𝛷)
+            ("Phi2" . ?Φ)
+            ("phi1" . ?𝝋)
+            ("phi2" . ?𝞿)
+            ("phi3" . ?𝛗)
+            ("phi4" . ?𝞅)
+            ("phi5" . ?𝜑)
+            ("phi6" . ?φ)
+
+            ("CHI"  . ?𝜲)
+            ("Chi"  . ?𝛸)
+            ("chi"  . ?𝝌)
+            ("CHI1" . ?𝜲)
+            ("CHI2" . ?𝞦)
+            ("CHI3" . ?𝚾)
+            ("CHI4" . ?𝝬)
+            ("Chi1" . ?𝛸)
+            ("Chi2" . ?Χ)
+            ("chi1" . ?𝝌)
+            ("chi2" . ?𝟀)
+            ("chi3" . ?𝛘)
+            ("chi4" . ?𝞆)
+            ("chi5" . ?𝜒)
+            ("chi6" . ?χ)
+
+            ("PSI"  . ?𝜳)
+            ("Psi"  . ?𝛹)
+            ("psi"  . ?𝝍)
+            ("PSI1" . ?𝜳)
+            ("PSI2" . ?𝞧)
+            ("PSI3" . ?𝚿)
+            ("PSI4" . ?𝝭)
+            ("Psi1" . ?𝛹)
+            ("Psi2" . ?Ψ)
+            ("psi1" . ?𝝍)
+            ("psi2" . ?𝟁)
+            ("psi3" . ?𝛙)
+            ("psi4" . ?𝞇)
+            ("psi5" . ?𝜓)
+            ("psi6" . ?ψ)
+
+            ("OMEGA"  . ?𝜴)
+            ("Omega"  . ?𝛺)
+            ("omega"  . ?𝝎)
+            ("OMEGA1" . ?𝜴)
+            ("OMEGA2" . ?𝞨)
+            ("OMEGA3" . ?𝛀)
+            ("OMEGA4" . ?𝝮)
+            ("Omega1" . ?𝛺)
+            ("Omega2" . ?Ω)
+            ("omega1" . ?𝝎)
+            ("omega2" . ?𝟂)
+            ("omega3" . ?𝛚)
+            ("omega4" . ?𝞈)
+            ("omega5" . ?𝜔)
+            ("omega6" . ?ω)
+
+            ("NABLA"  . ?𝜵)
+            ("Nabla"  . ?𝛻)
+            ("nabla"  . ?𝝏)
+            ("NABLA1" . ?𝜵)
+            ("NABLA2" . ?𝞩)
+            ("NABLA3" . ?𝛁)
+            ("NABLA4" . ?𝝯)
+            ("Nabla1" . ?𝛻)
+            ("nabla1" . ?𝝏)
+            ("nabla2" . ?𝟃)
+            ("nabla3" . ?𝛛)
+            ("nabla4" . ?𝞉)
+            ("nabla5" . ?𝜕)
+            )
+        )
+      )
+
+      (defun psimacs/config/setup-prettify-python-symbols ()
+        (mapc (lambda (pair) (push pair prettify-symbols-alist))
+          '(       ;; Syntax
+            ("self"      . ?⯀)
+            ("def"       . ?ƒ)
+            ("not"       . ?!)
+            ("in"        . ?∈)
+            ("not in"    . ?∉)
+            ("return"    . ?⮭)
+            ("continue"  . ?⭮)
+            ("yield"     . ?⮩)
+            ("for"       . ?∀)
+            ("while"     . ?⦿)
+            ("any"       . ?⍫)
+            ("all"       . ?⧝)
+            ;; Base Types
+            ("bool"      . ?𝔹)
+            ("int"       . ?ℤ)
+            ("byte"      . ?𝕭)
+            ("float"     . ?ℝ)
+            ("str"       . ?𝕊)
+            ("dict"      . ?𝔻)
+            ("list"      . ?𝕃)
+            ("tuple"     . ?𝕋)
+            ("set"       . ?𝕤)
+            ("frozenset" . ?𝔽)
+            ;; special values
+            ("True"      . ?𝕥)
+            ("False"     . ?𝕗)
+            ("None"      . ?⌀)
+            ;; Mypy
+            ("Enum"      . ?𝓔)
+            ("IntEnum"   . ?𝔗)
+            ("Bool"      . ?𝓑)
+            ("Int"       . ?𝓩)
+            ("Int"       . ?𝔅)
+            ("Float"     . ?𝓡)
+            ("String"    . ?𝓢)
+            ("Dict"      . ?𝓓)
+            ("List"      . ?𝓛)
+            ("Tuple"     . ?𝓣)
+            ("NamedTuple". ?𝓝)
+            ("Set"       . ?𝜮)
+            ("Frozenset" . ?𝓕)
+            ("Iterable"  . ?𝓘)
+            ("Any"       . ?𝓐)
+            ("Union"     . ?𝓤)
+
+            ("TypeVar"   . ?𝓥)
+            ("Sequence"  . ?𝔖)
+            ("Generic"   . ?𝓖)
+            ("Callable"  . ?𝓒)
+            ("Deque"     . ?𝓠)
+            ("Optional"  . ?𝓞)
+
+            ;;operators
+            ("and"   . ?∧)
+            ("or"    . ?∨)
+            ("="     . ?≝)
+            ("<="    . ?≤)
+            (">="    . ?≥)
+            ("<<"    . ?≪)
+            (">>"    . ?≫)
+            ("=="    . ?⩵)
+            ("!="    . ?≠)
+            ("sqrt"  . ?√)
+            ("print" . ?𝓟)
+            ("pass"  . ?⯎)
+            ("raise" . ?↯)
+            ("->"    . ?🡲)
+
+            ("__eq__"            . ?⩵)
+            ("__ne__"            . ?≠)
+            ("__lt__"            . ?<)
+            ("__le__"            . ?≤)
+            ("__gt__"            . ?>)
+            ("__ge__"            . ?≥)
+            ("__new__"           . ?𝓝)
+            ("__del__"           . ?↯)
+            ("__init__"          . ?⨻)
+            ("__repr__"          . ?⁋)
+            ("__str__"           . ?𝕊)
+            ("__bytes__"         . ?𝔹)
+            ("__hash__"          . ?𝓗)
+            ("__bool__"          . ?𝕋)
+            ;;("__getattr__"       . ?x)
+            ;;("__getattribute__"  . ?x)
+            ;;("__setattr__"       . ?x)
+            ;;("__delattr__"       . ?x)
+            ;;("__dir__"           . ?x)
+            ("__get__"           . ?🠄)
+            ("__set__"           . ?🠆)
+            ("__delete__"        . ?🠇)
+            ;;("__slots__"         . ?x)
+            ;;("__init_subclass__" . ?x)
+            ("__call__"          . ?⨕)
+            ("__getitem__"       . ?🡄)
+            ("__setitem"         . ?🡆)
+            ("__delitem__"       . ?🡇)
+            ("__iter__"          . ?⏩)
+            ;;("__missing__"       . ?x)
+            ;;("__reserved__"      . ?x)
+            ("__contains__"      . ?∈)
+            ("__add__"           . ?+)
+            ("__sub__"           . ?-)
+            ("__mul__"           . ?*)
+            ("__matmul__"        . ?•)
+            ("__truediv__"       . ?/)
+            ("__floordiv__"      . ?⫽)
+            ("__mod__"           . ?%)
+            ("__divmod__"        . ?:)
+            ("__pow__"           . ?^)
+            ("__lshift__"        . ?≪)
+            ("__rshift__"        . ?≫)
+            ("__and__"           . ?∧)
+            ("__or__"            . ?∨)
+            ("__xor__"           . ?⩒)
+            ("__neg__"           . ?¬)
+            ("__pos__"           . ?⌐)
+            ("__abs__"           . ?∥)
+            ("__invert__"        . ?∹)
+            ("__complex__"       . ?ℂ)
+            ("__int__"           . ?ℤ)
+            ("__float__"         . ?ℝ)
+            ("__index__"         . ?ⅈ)
+            ("__round__"         . ?≈)
+            ("__trunc__"         . ?⟛)
+            ("__floor__"         . ?⎿)
+            ("__ceil__"          . ?⎾)
+            ("__enter__"         . ?⏬)
+            ("__exit__"          . ?⏫)
+            ("__await__"         . ?⌛)
+            )
+          )
+        )
+
     :config
         (setq prettify-symbols-unprettify-at-point 'right-edge)
 
@@ -9472,567 +10289,9 @@ characters \\='_\\=' or \\='/\\='."
 
         (global-prettify-symbols-mode t)
     :hook (
-            (prog-mode .
-                (lambda ()
-                    (setq prettify-symbols-compose-predicate #'psimacs/config/prettify-symbols-compose-p)
-                    (mapc (lambda (pair) (push pair prettify-symbols-alist))
-                       '(
-                        ;; Psimacs
-                            ("psimacs". ?𝝍)
-
-                        ;; Greek Letters
-                            ("ALPHA"  . ?𝜜)
-                            ("Alpha"  . ?𝛢)
-                            ("alpha"  . ?𝜶)
-                            ("ALPHA1" . ?𝜜)
-                            ("ALPHA2" . ?𝞐)
-                            ("ALPHA3" . ?𝚨)
-                            ("ALPHA4" . ?𝝖)
-                            ("Alpha1" . ?𝛢)
-                            ("Alpha2" . ?Α)
-                            ("alpha1" . ?𝜶)
-                            ("alpha2" . ?𝞪)
-                            ("alpha3" . ?𝛂)
-                            ("alpha4" . ?𝝰)
-                            ("alpha5" . ?𝛼)
-                            ("alpha6" . ?α)
-
-                            ("BETA"  . ?𝜝)
-                            ("Beta"  . ?𝛣)
-                            ("beta"  . ?𝜷)
-                            ("BETA1" . ?𝜝)
-                            ("BETA2" . ?𝞑)
-                            ("BETA3" . ?𝚩)
-                            ("BETA4" . ?𝝗)
-                            ("Beta1" . ?𝛣)
-                            ("Beta2" . ?Β)
-                            ("beta1" . ?𝜷)
-                            ("beta2" . ?𝞫)
-                            ("beta3" . ?𝛃)
-                            ("beta4" . ?𝝱)
-                            ("beta5" . ?𝛽)
-                            ("beta6" . ?β)
-
-                            ("GAMMA"  . ?𝜞)
-                            ("Gamma"  . ?𝛤)
-                            ("gamma"  . ?𝜸)
-                            ("GAMMA1" . ?𝜞)
-                            ("GAMMA2" . ?𝞒)
-                            ("GAMMA3" . ?𝚪)
-                            ("GAMMA4" . ?𝝘)
-                            ("Gamma1" . ?𝛤)
-                            ("Gamma2" . ?Γ)
-                            ("gamma1" . ?𝜸)
-                            ("gamma2" . ?𝞬)
-                            ("gamma3" . ?𝛄)
-                            ("gamma4" . ?𝝲)
-                            ("gamma5" . ?𝛾)
-                            ("gamma6" . ?γ)
-
-                            ("DELTA"  . ?𝜟)
-                            ("Delta"  . ?𝛥)
-                            ("delta"  . ?𝜹)
-                            ("DELTA1" . ?𝜟)
-                            ("DELTA2" . ?𝞓)
-                            ("DELTA3" . ?𝚫)
-                            ("DELTA4" . ?𝝙)
-                            ("Delta1" . ?𝛥)
-                            ("Delta2" . ?Δ)
-                            ("delta1" . ?𝜹)
-                            ("delta2" . ?𝞭)
-                            ("delta3" . ?𝛅)
-                            ("delta4" . ?𝝳)
-                            ("delta5" . ?𝛿)
-                            ("delta6" . ?δ)
-
-                            ("EPSILON"  . ?𝜠)
-                            ("Epsilon"  . ?𝛦)
-                            ("epsilon"  . ?𝜺)
-                            ("EPSILON1" . ?𝜠)
-                            ("EPSILON2" . ?𝞔)
-                            ("EPSILON3" . ?𝚬)
-                            ("EPSILON4" . ?𝝚)
-                            ("Epsilon1" . ?𝛦)
-                            ("Epsilon2" . ?Ε)
-                            ("epsilon1" . ?𝜺)
-                            ("epsilon2" . ?𝞮)
-                            ("epsilon3" . ?𝛆)
-                            ("epsilon4" . ?𝝴)
-                            ("epsilon5" . ?𝜀)
-                            ("epsilon6" . ?ε)
-
-                            ("ZETA"  . ?𝜡)
-                            ("Zeta"  . ?𝛧)
-                            ("zeta"  . ?𝜻)
-                            ("ZETA1" . ?𝜡)
-                            ("ZETA2" . ?𝞕)
-                            ("ZETA3" . ?𝚭)
-                            ("ZETA4" . ?𝝛)
-                            ("Zeta1" . ?𝛧)
-                            ("Zeta2" . ?Ζ)
-                            ("zeta1" . ?𝜻)
-                            ("zeta2" . ?𝞯)
-                            ("zeta3" . ?𝛇)
-                            ("zeta4" . ?𝝵)
-                            ("zeta5" . ?𝜁)
-                            ("zeta6" . ?ζ)
-
-                            ("ETA"  . ?𝜢)
-                            ("Eta"  . ?𝛨)
-                            ("eta"  . ?𝜼)
-                            ("ETA1" . ?𝜢)
-                            ("ETA2" . ?𝞖)
-                            ("ETA3" . ?𝚮)
-                            ("ETA4" . ?𝝜)
-                            ("Eta1" . ?𝛨)
-                            ("Eta2" . ?Η)
-                            ("eta1" . ?𝜼)
-                            ("eta2" . ?𝞰)
-                            ("eta3" . ?𝛈)
-                            ("eta4" . ?𝝶)
-                            ("eta5" . ?𝜂)
-                            ("eta6" . ?η)
-
-                            ("THETA"  . ?𝜣)
-                            ("Theta"  . ?𝛩)
-                            ("theta"  . ?𝝑)
-                            ("THETA1" . ?𝜣)
-                            ("THETA2" . ?𝞗)
-                            ("THETA3" . ?𝚯)
-                            ("THETA4" . ?𝝝)
-                            ("Theta1" . ?𝛩)
-                            ("Theta2" . ?Θ)
-                            ("theta1" . ?𝜽)
-                            ("theta2" . ?𝟅)
-                            ("theta3" . ?𝞱)
-                            ("theta4" . ?𝛝)
-                            ("theta5" . ?𝛉)
-                            ("theta6" . ?𝞋)
-                            ("theta7" . ?𝝷)
-                            ("theta8" . ?𝜗)
-                            ("theta9" . ?𝜃)
-                            ("theta0" . ?θ)
-
-                            ("IOTA"  . ?𝜤)
-                            ("Iota"  . ?𝛪)
-                            ("iota"  . ?𝜾)
-                            ("IOTA1" . ?𝜤)
-                            ("IOTA2" . ?𝞘)
-                            ("IOTA3" . ?𝚰)
-                            ("IOTA4" . ?𝝞)
-                            ("Iota1" . ?𝛪)
-                            ("Iota2" . ?Ι)
-                            ("iota1" . ?𝜾)
-                            ("iota2" . ?𝞲)
-                            ("iota3" . ?𝛊)
-                            ("iota4" . ?𝝸)
-                            ("iota5" . ?𝜄)
-                            ("iota6" . ?ι)
-
-                            ("KAPPA"  . ?𝜥)
-                            ("Kappa"  . ?𝛫)
-                            ("kappa"  . ?𝜿)
-                            ("KAPPA1" . ?𝜥)
-                            ("KAPPA2" . ?𝞙)
-                            ("KAPPA3" . ?𝚱)
-                            ("KAPPA4" . ?𝝟)
-                            ("Kappa1" . ?𝛫)
-                            ("Kappa2" . ?Κ)
-                            ("kappa1" . ?𝝒)
-                            ("kappa2" . ?𝞳)
-                            ("kappa3" . ?𝟆)
-                            ("kappa4" . ?𝛋)
-                            ("kappa5" . ?𝛞)
-                            ("kappa6" . ?𝝹)
-                            ("kappa7" . ?𝞌)
-                            ("kappa8" . ?𝜅)
-                            ("kappa9" . ?𝜘)
-                            ("kappa0" . ?κ)
-
-                            ("LAMBDA"  . ?𝜦)
-                            ("Lambda"  . ?𝛬)
-                            ("lambda"  . ?𝝀)
-                            ("LAMBDA1" . ?𝜦)
-                            ("LAMBDA2" . ?𝞚)
-                            ("LAMBDA3" . ?𝚲)
-                            ("LAMBDA4" . ?𝝠)
-                            ("Lambda1" . ?𝛬)
-                            ("Lambda2" . ?Λ)
-                            ("lambda1" . ?𝝀)
-                            ("lambda2" . ?𝞴)
-                            ("lambda3" . ?𝛌)
-                            ("lambda4" . ?𝝺)
-                            ("lambda5" . ?𝜆)
-                            ("lambda6" . ?λ)
-
-                            ("MU"  . ?𝜧)
-                            ("Mu"  . ?𝛭)
-                            ("mu"  . ?𝝁)
-                            ("MU1" . ?𝜧)
-                            ("MU2" . ?𝞛)
-                            ("MU3" . ?𝚳)
-                            ("MU4" . ?𝝡)
-                            ("Mu1" . ?𝛭)
-                            ("Mu2" . ?Μ)
-                            ("mu1" . ?𝝁)
-                            ("mu2" . ?𝞵)
-                            ("mu3" . ?𝛍)
-                            ("mu4" . ?𝝻)
-                            ("mu5" . ?𝜇)
-                            ("mu6" . ?μ)
-
-                            ("NU"  . ?𝜨)
-                            ("Nu"  . ?𝛮)
-                            ("nu"  . ?𝝂)
-                            ("NU1" . ?𝜨)
-                            ("NU2" . ?𝞜)
-                            ("NU3" . ?𝚴)
-                            ("NU4" . ?𝝢)
-                            ("Nu1" . ?𝛮)
-                            ("Nu2" . ?Ν)
-                            ("nu1" . ?𝝂)
-                            ("nu2" . ?𝞶)
-                            ("nu3" . ?𝛎)
-                            ("nu4" . ?𝝼)
-                            ("nu5" . ?𝜈)
-                            ("nu6" . ?ν)
-
-                            ("XI"  . ?𝜩)
-                            ("Xi"  . ?𝛯)
-                            ("xi"  . ?𝝃)
-                            ("XI1" . ?𝜩)
-                            ("XI2" . ?𝞝)
-                            ("XI3" . ?𝚵)
-                            ("XI4" . ?𝝣)
-                            ("Xi1" . ?𝛯)
-                            ("Xi2" . ?Ξ)
-                            ("xi1" . ?𝝃)
-                            ("xi2" . ?𝞷)
-                            ("xi3" . ?𝛏)
-                            ("xi4" . ?𝝽)
-                            ("xi5" . ?𝜉)
-                            ("xi6" . ?ξ)
-
-                            ("OMICRON"  . ?𝜪)
-                            ("Omicron"  . ?𝛰)
-                            ("omicron"  . ?𝝄)
-                            ("OMICRON1" . ?𝜪)
-                            ("OMICRON2" . ?𝞞)
-                            ("OMICRON3" . ?𝚶)
-                            ("OMICRON4" . ?𝝤)
-                            ("Omicron1" . ?𝛰)
-                            ("Omicron2" . ?Ο)
-                            ("omicron1" . ?𝝄)
-                            ("omicron2" . ?𝞸)
-                            ("omicron3" . ?𝛐)
-                            ("omicron4" . ?𝝾)
-                            ("omicron5" . ?𝜊)
-                            ("omicron6" . ?ο)
-
-                            ("PI"  . ?𝜫)
-                            ("Pi"  . ?𝛱)
-                            ("pi"  . ?𝝅)
-                            ("PI1" . ?𝜫)
-                            ("PI2" . ?𝞟)
-                            ("PI3" . ?𝚷)
-                            ("PI4" . ?𝝥)
-                            ("Pi1" . ?𝛱)
-                            ("Pi2" . ?Π)
-                            ("pi1" . ?𝝅)
-                            ("pi2" . ?𝞹)
-                            ("pi3" . ?𝛑)
-                            ("pi4" . ?𝝿)
-                            ("pi5" . ?𝜋)
-                            ("pi6" . ?π)
-
-                            ("RHO"  . ?𝜬)
-                            ("Rho"  . ?𝛲)
-                            ("rho"  . ?𝝔)
-                            ("RHO1" . ?𝜬)
-                            ("RHO2" . ?𝞠)
-                            ("RHO3" . ?𝚸)
-                            ("RHO4" . ?𝝦)
-                            ("Rho1" . ?𝛲)
-                            ("Rho2" . ?Ρ)
-                            ("rho1" . ?𝝆)
-                            ("rho2" . ?𝟈)
-                            ("rho3" . ?𝞺)
-                            ("rho4" . ?𝛠)
-                            ("rho5" . ?𝛒)
-                            ("rho6" . ?𝞎)
-                            ("rho7" . ?𝞀)
-                            ("rho8" . ?𝜚)
-                            ("rho9" . ?𝜌)
-                            ("rho0" . ?ρ)
-
-                            ("SIGMA"  . ?𝜮)
-                            ("Sigma"  . ?𝛴)
-                            ("sigma"  . ?𝝈)
-                            ("SIGMA1" . ?𝜮)
-                            ("SIGMA2" . ?𝞢)
-                            ("SIGMA3" . ?𝚺)
-                            ("SIGMA4" . ?𝝨)
-                            ("Sigma1" . ?𝛴)
-                            ("Sigma2" . ?Σ)
-                            ("sigma1" . ?𝝈)
-                            ("sigma2" . ?𝞼)
-                            ("sigma3" . ?𝛔)
-                            ("sigma4" . ?𝞂)
-                            ("sigma5" . ?𝜎)
-                            ("sigma6" . ?σ)
-
-                            ("TAU"  . ?𝜯)
-                            ("Tau"  . ?𝛵)
-                            ("tau"  . ?𝝉)
-                            ("TAU1" . ?𝜯)
-                            ("TAU2" . ?𝞣)
-                            ("TAU3" . ?𝚻)
-                            ("TAU4" . ?𝝩)
-                            ("Tau1" . ?𝛵)
-                            ("Tau2" . ?Τ)
-                            ("tau1" . ?𝝉)
-                            ("tau2" . ?𝞽)
-                            ("tau3" . ?𝛕)
-                            ("tau4" . ?𝞃)
-                            ("tau5" . ?𝜏)
-                            ("tau6" . ?τ)
-
-                            ("UPSILON"  . ?𝜰)
-                            ("Upsilon"  . ?𝛶)
-                            ("upsilon"  . ?𝝊)
-                            ("UPSILON1" . ?𝜰)
-                            ("UPSILON2" . ?𝞤)
-                            ("UPSILON3" . ?𝚼)
-                            ("UPSILON4" . ?𝝪)
-                            ("Upsilon1" . ?𝛶)
-                            ("Upsilon2" . ?Υ)
-                            ("upsilon1" . ?𝝊)
-                            ("upsilon2" . ?𝞾)
-                            ("upsilon3" . ?𝛖)
-                            ("upsilon4" . ?𝞄)
-                            ("upsilon5" . ?𝜐)
-                            ("upsilon6" . ?υ)
-
-                            ("PHI"  . ?𝜱)
-                            ("Phi"  . ?𝛷)
-                            ("phi"  . ?𝝋)
-                            ("PHI1" . ?𝜱)
-                            ("PHI2" . ?𝞥)
-                            ("PHI3" . ?𝚽)
-                            ("PHI4" . ?𝝫)
-                            ("Phi1" . ?𝛷)
-                            ("Phi2" . ?Φ)
-                            ("phi1" . ?𝝋)
-                            ("phi2" . ?𝞿)
-                            ("phi3" . ?𝛗)
-                            ("phi4" . ?𝞅)
-                            ("phi5" . ?𝜑)
-                            ("phi6" . ?φ)
-
-                            ("CHI"  . ?𝜲)
-                            ("Chi"  . ?𝛸)
-                            ("chi"  . ?𝝌)
-                            ("CHI1" . ?𝜲)
-                            ("CHI2" . ?𝞦)
-                            ("CHI3" . ?𝚾)
-                            ("CHI4" . ?𝝬)
-                            ("Chi1" . ?𝛸)
-                            ("Chi2" . ?Χ)
-                            ("chi1" . ?𝝌)
-                            ("chi2" . ?𝟀)
-                            ("chi3" . ?𝛘)
-                            ("chi4" . ?𝞆)
-                            ("chi5" . ?𝜒)
-                            ("chi6" . ?χ)
-
-                            ("PSI"  . ?𝜳)
-                            ("Psi"  . ?𝛹)
-                            ("psi"  . ?𝝍)
-                            ("PSI1" . ?𝜳)
-                            ("PSI2" . ?𝞧)
-                            ("PSI3" . ?𝚿)
-                            ("PSI4" . ?𝝭)
-                            ("Psi1" . ?𝛹)
-                            ("Psi2" . ?Ψ)
-                            ("psi1" . ?𝝍)
-                            ("psi2" . ?𝟁)
-                            ("psi3" . ?𝛙)
-                            ("psi4" . ?𝞇)
-                            ("psi5" . ?𝜓)
-                            ("psi6" . ?ψ)
-
-                            ("OMEGA"  . ?𝜴)
-                            ("Omega"  . ?𝛺)
-                            ("omega"  . ?𝝎)
-                            ("OMEGA1" . ?𝜴)
-                            ("OMEGA2" . ?𝞨)
-                            ("OMEGA3" . ?𝛀)
-                            ("OMEGA4" . ?𝝮)
-                            ("Omega1" . ?𝛺)
-                            ("Omega2" . ?Ω)
-                            ("omega1" . ?𝝎)
-                            ("omega2" . ?𝟂)
-                            ("omega3" . ?𝛚)
-                            ("omega4" . ?𝞈)
-                            ("omega5" . ?𝜔)
-                            ("omega6" . ?ω)
-
-                            ("NABLA"  . ?𝜵)
-                            ("Nabla"  . ?𝛻)
-                            ("nabla"  . ?𝝏)
-                            ("NABLA1" . ?𝜵)
-                            ("NABLA2" . ?𝞩)
-                            ("NABLA3" . ?𝛁)
-                            ("NABLA4" . ?𝝯)
-                            ("Nabla1" . ?𝛻)
-                            ("nabla1" . ?𝝏)
-                            ("nabla2" . ?𝟃)
-                            ("nabla3" . ?𝛛)
-                            ("nabla4" . ?𝞉)
-                            ("nabla5" . ?𝜕)
-                        )
-                    )
-                )
-            )
-
-            (python-mode .
-                (lambda ()
-                    (mapc (lambda (pair) (push pair prettify-symbols-alist))
-                       '(       ;; Syntax
-                                ("self"      . ?⯀)
-                                ("def"       . ?ƒ)
-                                ("not"       . ?!)
-                                ("in"        . ?∈)
-                                ("not in"    . ?∉)
-                                ("return"    . ?⮭)
-                                ("continue"  . ?⭮)
-                                ("yield"     . ?⮩)
-                                ("for"       . ?∀)
-                                ("while"     . ?⦿)
-                                ("any"       . ?⍫)
-                                ("all"       . ?⧝)
-                                ;; Base Types
-                                ("bool"      . ?𝔹)
-                                ("int"       . ?ℤ)
-                                ("byte"      . ?𝕭)
-                                ("float"     . ?ℝ)
-                                ("str"       . ?𝕊)
-                                ("dict"      . ?𝔻)
-                                ("list"      . ?𝕃)
-                                ("tuple"     . ?𝕋)
-                                ("set"       . ?𝕤)
-                                ("frozenset" . ?𝔽)
-                                ;; special values
-                                ("True"      . ?𝕥)
-                                ("False"     . ?𝕗)
-                                ("None"      . ?⌀)
-                                ;; Mypy
-                                ("Enum"      . ?𝓔)
-                                ("IntEnum"   . ?𝔗)
-                                ("Bool"      . ?𝓑)
-                                ("Int"       . ?𝓩)
-                                ("Int"       . ?𝔅)
-                                ("Float"     . ?𝓡)
-                                ("String"    . ?𝓢)
-                                ("Dict"      . ?𝓓)
-                                ("List"      . ?𝓛)
-                                ("Tuple"     . ?𝓣)
-                                ("NamedTuple". ?𝓝)
-                                ("Set"       . ?𝜮)
-                                ("Frozenset" . ?𝓕)
-                                ("Iterable"  . ?𝓘)
-                                ("Any"       . ?𝓐)
-                                ("Union"     . ?𝓤)
-
-                                ("TypeVar"   . ?𝓥)
-                                ("Sequence"  . ?𝔖)
-                                ("Generic"   . ?𝓖)
-                                ("Callable"  . ?𝓒)
-                                ("Deque"     . ?𝓠)
-                                ("Optional"  . ?𝓞)
-
-                                ;;operators
-                                ("and"   . ?∧)
-                                ("or"    . ?∨)
-                                ("="     . ?≝)
-                                ("<="    . ?≤)
-                                (">="    . ?≥)
-                                ("<<"    . ?≪)
-                                (">>"    . ?≫)
-                                ("=="    . ?⩵)
-                                ("!="    . ?≠)
-                                ("sqrt"  . ?√)
-                                ("print" . ?𝓟)
-                                ("pass"  . ?⯎)
-                                ("raise" . ?↯)
-                                ("->"    . ?🡲)
-
-                                ("__eq__"            . ?⩵)
-                                ("__ne__"            . ?≠)
-                                ("__lt__"            . ?<)
-                                ("__le__"            . ?≤)
-                                ("__gt__"            . ?>)
-                                ("__ge__"            . ?≥)
-                                ("__new__"           . ?𝓝)
-                                ("__del__"           . ?↯)
-                                ("__init__"          . ?⨻)
-                                ("__repr__"          . ?⁋)
-                                ("__str__"           . ?𝕊)
-                                ("__bytes__"         . ?𝔹)
-                                ("__hash__"          . ?𝓗)
-                                ("__bool__"          . ?𝕋)
-                                ;;("__getattr__"       . ?x)
-                                ;;("__getattribute__"  . ?x)
-                                ;;("__setattr__"       . ?x)
-                                ;;("__delattr__"       . ?x)
-                                ;;("__dir__"           . ?x)
-                                ("__get__"           . ?🠄)
-                                ("__set__"           . ?🠆)
-                                ("__delete__"        . ?🠇)
-                                ;;("__slots__"         . ?x)
-                                ;;("__init_subclass__" . ?x)
-                                ("__call__"          . ?⨕)
-                                ("__getitem__"       . ?🡄)
-                                ("__setitem"         . ?🡆)
-                                ("__delitem__"       . ?🡇)
-                                ("__iter__"          . ?⏩)
-                                ;;("__missing__"       . ?x)
-                                ;;("__reserved__"      . ?x)
-                                ("__contains__"      . ?∈)
-                                ("__add__"           . ?+)
-                                ("__sub__"           . ?-)
-                                ("__mul__"           . ?*)
-                                ("__matmul__"        . ?•)
-                                ("__truediv__"       . ?/)
-                                ("__floordiv__"      . ?⫽)
-                                ("__mod__"           . ?%)
-                                ("__divmod__"        . ?:)
-                                ("__pow__"           . ?^)
-                                ("__lshift__"        . ?≪)
-                                ("__rshift__"        . ?≫)
-                                ("__and__"           . ?∧)
-                                ("__or__"            . ?∨)
-                                ("__xor__"           . ?⩒)
-                                ("__neg__"           . ?¬)
-                                ("__pos__"           . ?⌐)
-                                ("__abs__"           . ?∥)
-                                ("__invert__"        . ?∹)
-                                ("__complex__"       . ?ℂ)
-                                ("__int__"           . ?ℤ)
-                                ("__float__"         . ?ℝ)
-                                ("__index__"         . ?ⅈ)
-                                ("__round__"         . ?≈)
-                                ("__trunc__"         . ?⟛)
-                                ("__floor__"         . ?⎿)
-                                ("__ceil__"          . ?⎾)
-                                ("__enter__"         . ?⏬)
-                                ("__exit__"          . ?⏫)
-                                ("__await__"         . ?⌛)
-                        )
-                    )
-                )
-            )
-        )
+            (prog-mode .   psimacs/config/setup-prettify-symbols)
+            (python-mode . psimacs/config/setup-prettify-python-symbols)
+          )
     :bind (
             ("<f8>"   . prettify-symbols-mode)
             ("M-<f8>" . global-prettify-symbols-mode)
@@ -11944,14 +12203,15 @@ Some usefule key bindings and commands:
 )
 
 (use-package diredfl
-    :hook (
-            (dired-mode . diredfl-mode)
-            (dirvish-directory-view-mode . diredfl-mode)
-            (enable-theme-functions . (lambda (_theme)
-              (set-face-attribute 'diredfl-dir-name nil :bold t)))
-          )
-    :config
-        (set-face-attribute 'diredfl-dir-name nil :bold t)
+  :hook ((dired-mode . diredfl-mode)
+         (dirvish-directory-view-mode . diredfl-mode))
+  :config
+    (defun psimacs/config/style-diredfl-faces (&rest _)
+      (when (facep 'diredfl-dir-name)
+        (set-face-attribute 'diredfl-dir-name nil :weight 'bold)))
+
+    (psimacs/config/style-diredfl-faces)
+    (add-hook 'enable-theme-functions #'psimacs/config/style-diredfl-faces)
 )
 
 (use-package dirvish
@@ -12270,15 +12530,19 @@ See also:
 
 #+begin_src emacs-lisp :tangle config/init-basic-handling.el
 (use-package saveplace
-    :straight nil
-    :diminish save-place-mode
-    :config
-        (progn
-            (setq save-place-file psimacs/config/save-places-file)
-            (setq save-place-forget-unreadable-files nil)
-            (save-place-mode 1)
-        )
-    :hook (save-place-after-find-file . (lambda () (when buffer-file-name (ignore-errors (recenter)))))
+  :straight nil
+  :diminish save-place-mode
+  :init
+    (setq save-place-file psimacs/config/save-places-file)
+    (setq save-place-forget-unreadable-files nil)
+
+    (defun psimacs/config/recenter-after-saveplace (&rest _)
+      (when buffer-file-name
+        (ignore-errors (recenter))))
+
+  :config
+    (save-place-mode 1)
+    (advice-add 'save-place-find-file-hook :after #'psimacs/config/recenter-after-saveplace)
 )
 #+end_src
 
@@ -13078,44 +13342,31 @@ See also:
 )
 
 (use-package bm
-    :init
-        (setq bm-restore-repository-on-load t)
-    :config
-        (setq bm-cycle-all-buffers nil)
-        (setq bm-repository-file psimacs/config/bm-bookmarks-file)
+  :demand t  ;; Optional: remove if you want lazy-loading on first file open
+  :init
+    ;; Must be set BEFORE bm loads so bm-restore-repository-on-load uses the right file
+    (setq bm-restore-repository-on-load t)
+    (setq bm-repository-file psimacs/config/bm-bookmarks-file)
 
-        (setq-default bm-buffer-persistence t)
+  :config
+    (setq bm-cycle-all-buffers nil)
+    (setq-default bm-buffer-persistence t)
+    (setq bm-highlight-style 'bm-highlight-only-fringe)
 
-        (setq bm-highlight-style 'bm-highlight-only-fringe)     ; bm-highlight-only-line
-                                                                ; bm-highlight-line-and-fringe
+    ;; Use add-hook directly for lambdas since :hook only accepts function symbols
+    (add-hook 'kill-emacs-hook (lambda ()
+                                 (bm-buffer-save-all)
+                                 (bm-repository-save)))
 
-        ;(add-hook 'after-init-hook   #'bm-repository-load)
-        ;(add-hook 'kill-buffer-hook  #'bm-buffer-save)
-        ;(add-hook 'kill-emacs-hook   (lambda nil
-        ;                                 (bm-buffer-save-all)
-        ;                                 (bm-repository-save)))
-        ;
-        ;(add-hook 'find-file-hook    #'bm-buffer-restore)
-        ;(add-hook 'after-revert-hook #'bm-buffer-restore)
+  :hook ((kill-buffer       . bm-buffer-save)
+         (find-file         . bm-buffer-restore)
+         (after-revert      . bm-buffer-restore)
+         (vc-before-checkin . bm-buffer-save))
 
-        ;(add-hook 'vc-before-checkin-hook #'bm-buffer-save)
-
-    :hook ( (after-init        . bm-repository-load)
-            (kill-buffer       . bm-buffer-save)
-            (kill-emacs        . (lambda nil
-                                     (bm-buffer-save-all)
-                                     (bm-repository-save)))
-            (find-file         . bm-buffer-restore)
-            (after-revert      . bm-buffer-restore)
-            (vc-before-checkin . bm-buffer-save)
-        )
-
-    :bind (
-        ("<f2>"     . bm-next)
-        ("S-<f2>"   . bm-previous)
-        ("C-<f2>"   . bm-toggle)
-        ("C-S-<f2>" . bm-remove-all-current-buffer)
-    )
+  :bind (("<f2>"     . bm-next)
+         ("S-<f2>"   . bm-previous)
+         ("C-<f2>"   . bm-toggle)
+         ("C-S-<f2>" . bm-remove-all-current-buffer))
 )
 #+end_src
 
@@ -13700,38 +13951,55 @@ Some more information about spell checking can be found in the following referen
 ;; Setup the spell checking framework
 ;;
 (use-package flyspell
+  :straight nil
   :diminish flyspell-mode
-  :commands (
-          flyspell-accept-buffer-local-defs
-          flyspell-get-word
-          flyspell-do-correct
-          flyspell-goto-next-error
-          psimacs/spell/setup-german-dic
-          psimacs/spell/setup-english-dic
-    )
-  :config
-    (setq flyspell-issue-welcome-flag nil
-          flyspell-issue-message-flag nil
-          flyspell-default-dictionary psimacs/config/spell-checker-english-dict
-          ;flyspell-default-dictionary psimacs/config/spell-checker-german-dict
-          flyspell-sort-corrections nil
-          flyspell-doublon-as-error-flag t
-          flyspell-highlight-flag t
-          flyspell-mark-duplications-flag t
-          flyspell-persistent-highlight t
-          flyspell-highlight-properties t
-          flyspell-use-meta-tab nil)
+  :commands (flyspell-mode
+             flyspell-prog-mode
+             flyspell-buffer
+             flyspell-region
+             flyspell-word
+             flyspell-goto-next-error
+             psimacs/spell/switch-to-german
+             psimacs/spell/switch-to-english
+             psimacs/spell/toggle-language
+             psimacs/spell/add-word-to-dict
+             psimacs/spell/check-next-highlighted-word)
+  :init
+  (defun psimacs/spell/set-tex-parser ()
+    (setq-local ispell-parser 'tex))
 
-    (unless psimacs/internal/spell-checker-use-aspell ;; i.e. is hunspell
-      (setq-default
-                ispell-local-dictionary-alist
-                  '(
-                    ("en_US"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "en_US"         ) nil utf-8)
-                    ("en_GB"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "en_GB"         ) nil utf-8)
-                    ("de_DE"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "de_DE_frami"   ) nil utf-8)
-                    ("de_DE_old" "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "de_DE_OLDSPELL") nil utf-8)
-                   )
-                ispell-hunspell-dictionary-alist ispell-local-dictionary-alist))
+  (defun psimacs/spell/internal/flyspell-local-vars ()
+    ;; Register buffer-locally so flyspell-buffer only runs in buffers with flyspell-mode
+    (add-hook 'hack-local-variables-hook #'flyspell-buffer nil t))
+
+  :hook ((tex-mode . psimacs/spell/set-tex-parser)
+         (ispell-change-dictionary . flyspell-buffer)
+         (flyspell-mode . psimacs/spell/internal/flyspell-local-vars))
+
+  :bind (:map psimacs/config/global-key-map/special
+         ("C-f m" . flyspell-mode)
+         ("C-f M" . flyspell-prog-mode))
+
+  :config
+  (setq flyspell-issue-welcome-flag nil
+        flyspell-issue-message-flag nil
+        flyspell-default-dictionary psimacs/config/spell-checker-english-dict
+        flyspell-sort-corrections nil
+        flyspell-doublon-as-error-flag t
+        flyspell-highlight-flag t
+        flyspell-mark-duplications-flag t
+        flyspell-persistent-highlight t
+        flyspell-highlight-properties t
+        flyspell-use-meta-tab nil)
+
+  (unless psimacs/internal/spell-checker-use-aspell
+    (setq-default
+     ispell-local-dictionary-alist
+     '(("en_US"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "en_US"         ) nil utf-8)
+       ("en_GB"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "en_GB"         ) nil utf-8)
+       ("de_DE"     "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "de_DE_frami"   ) nil utf-8)
+       ("de_DE_old" "[[:alpha:]]" "[^[:alpha:]]" "[']" nil ("-d" "de_DE_OLDSPELL") nil utf-8))
+     ispell-hunspell-dictionary-alist ispell-local-dictionary-alist))
 
   (setq-default ispell-program-name      psimacs/config/spell-checker-runtime
                 ispell-extra-args        psimacs/config/spell-checker-extra-args
@@ -13742,91 +14010,72 @@ Some more information about spell checking can be found in the following referen
                 ispell-silently-savep    t
                 ispell-dictionary        flyspell-default-dictionary
                 ispell-local-dictionary  flyspell-default-dictionary
-                ispell-library-directory psimacs/config/spell-checker-dir
-                )
+                ispell-library-directory psimacs/config/spell-checker-dir)
 
-  (defun psimacs/spell/internal/flyspell-local-vars ()
-    ;; Emacs calls this hook immediately after it finishes applying
-    ;; file-local variables stored in file-local-variables-alist.
-    (add-hook 'hack-local-variables-hook #'flyspell-buffer))
-
-  (defun psimacs/spell/setup-german-dic()
+  (defun psimacs/spell/setup-german-dic ()
     "Setup german personal dictionary."
     (let ((de_dict (concat psimacs/config/spell-checker-personal-dict-file "de_DE")))
       (unless (file-exists-p de_dict)
         (if psimacs/internal/spell-checker-use-aspell
             (write-region "personal_ws-1.1 de 0" nil de_dict nil 0)
           (write-region "" nil de_dict nil 0)))
-
       (when (file-exists-p de_dict)
         (setq-default ispell-personal-dictionary de_dict)
-        (setq         ispell-complete-word-dict  de_dict))
-      ))
+        (setq         ispell-complete-word-dict  de_dict))))
 
-  (defun psimacs/spell/setup-english-dic()
+  (defun psimacs/spell/setup-english-dic ()
     "Setup english personal dictionary."
     (let ((en_dict (concat psimacs/config/spell-checker-personal-dict-file "en_US")))
       (unless (file-exists-p en_dict)
         (if psimacs/internal/spell-checker-use-aspell
             (write-region "personal_ws-1.1 en 0" nil en_dict nil 0)
           (write-region "" nil en_dict nil 0)))
-
       (when (file-exists-p en_dict)
         (setq-default ispell-personal-dictionary en_dict)
-        (setq         ispell-complete-word-dict  en_dict))
-      ))
+        (setq         ispell-complete-word-dict  en_dict))))
 
-  (defun psimac/spell/switch-to-german ()
+  (defun psimacs/spell/switch-to-german ()
     "Switch ispell language to german."
     (interactive)
     (psimacs/spell/setup-german-dic)
     (ispell-change-dictionary psimacs/config/spell-checker-german-dict)
     (message "Dictionary switched to german"))
 
-  (defun psimac/spell/switch-to-english ()
+  (defun psimacs/spell/switch-to-english ()
     "Switch ispell language to english."
-    (interactive )
+    (interactive)
     (psimacs/spell/setup-english-dic)
     (ispell-change-dictionary psimacs/config/spell-checker-english-dict)
     (message "Dictionary switched to english"))
 
-  (defun psimac/spell/toggle-language ()
-    "Toggle ispell-language between english and deutsch8."
+  (defun psimacs/spell/toggle-language ()
+    "Toggle ispell-language between english and german."
     (interactive)
     (let ((dic ispell-current-dictionary))
-       (if (string= dic psimacs/config/spell-checker-german-dict)
-           (psimac/spell/switch-to-english)
-         (psimac/spell/switch-to-german))))
+      (if (string= dic psimacs/config/spell-checker-german-dict)
+          (psimacs/spell/switch-to-english)
+        (psimacs/spell/switch-to-german))))
 
-  (defun psimac/spell/add-word-to-dict ()
+  (defun psimacs/spell/add-word-to-dict ()
     "Add the word at the current location to the private dictionary without question."
     (interactive)
-    ;; use the correct dictionary
     (flyspell-accept-buffer-local-defs)
     (let ((opoint (point-marker))
           (cursor-location (point))
           (word (flyspell-get-word nil)))
-      (if (consp word)
-          (let ((start (car (cdr word)))
-                (end (car (cdr (cdr word))))
-                (word (car word)))
-            ;; The word is incorrect, we have to propose a replacement.
-            (flyspell-do-correct 'save nil word cursor-location start end opoint)))
+      (when (consp word)
+        (let ((start (nth 1 word))
+              (end   (nth 2 word))
+              (word  (nth 0 word)))
+          (flyspell-do-correct 'save nil word cursor-location start end opoint)))
       (ispell-pdict-save t)))
 
+  (defun psimacs/spell/check-next-highlighted-word ()
+    "Custom function to spell check next highlighted word."
+    (interactive)
+    (flyspell-goto-next-error)
+    (ispell-word))
 
-    (defun psimacs/spell/check-next-highlighted-word ()
-        "Custom function to spell check next highlighted word."
-        (interactive)
-        (flyspell-goto-next-error)
-        (ispell-word)
-    )
-
-  ;;
-  ;; MSYS2 hunspell does not contain german dictionaries at the time of setting this up.
-  ;; Therefore I copy asset provided german dictionaries into the appropriate hunspell folder
-  ;; if MSYS2.
-  ;;
   (unless psimacs/internal/spell-checker-use-aspell
     (when (and psimacs/system/is-win32-p
                (file-directory-p psimacs/config/spell-checker-hunspell-personal-dir)
@@ -13834,53 +14083,27 @@ Some more information about spell checking can be found in the following referen
       (dolist (f (directory-files psimacs/config/spell-checker-hunspell-personal-dir nil "^.*\\.\\(aff\\|dic\\)$"))
         (let ((src-file (concat psimacs/config/spell-checker-hunspell-personal-dir f))
               (dst-file (concat psimacs/config/spell-checker-hunspell-dir f)))
-          (when (not (file-exists-p dst-file))
+          (unless (file-exists-p dst-file)
             (copy-file src-file dst-file t t))))))
 
   (psimacs/spell/setup-english-dic)
 
-  :hook (
-         (tex-mode . (lambda () (setq ispell-parser 'tex)))
-            ;;
-            ;; Do not enable on default, but explicit
-            ;;
-;;;         ((text-mode message-mode markdown-mode org-mode TeX-mode LaTeX-mode) . flyspell-mode)
-;;;         (prog--mode . flyspell-prog-mode)
-         (ispell-change-dictionary . flyspell-buffer)
-
-         ;;
-         ;; Run flyspell-buffer automatically after emacs loads a file
-         ;;
-         ;; flyspell-mode-hook: executed after flyspell minor-mode is loaded, however before
-         ;; local variables have been processed, hence the flyspell-local-vars trick.
-         ;;
-         (flyspell-mode . psimacs/spell/internal/flyspell-local-vars)
-        )
-
-  :bind (
-         :map psimacs/config/global-key-map/special
-              ("C-f m" . flyspell-mode)
-              ("C-f M" . flyspell-prog-mode)
-
-         :map flyspell-mode-map
-              ("C-:" . flyspell-auto-correct-previous-word)
-              ("\M-\t" . nil)
-              ([down-mouse-2] . nil)
-              ([mouse-2]      . nil)
-              ([down-mouse-3] . nil)
-              ([mouse-3]      . nil)
-              ("H-m C-f b" . flyspell-buffer)
-              ("H-m C-f r" . flyspell-region)
-              ("H-m C-f w" . flyspell-word)
-
-              ("H-m C-f c" . flyspell-check-previous-highlighted-word)
-              ("H-m C-f d" . psimac/spell/add-word-to-dict)
-              ("H-m C-f g" . psimac/spell/switch-to-german)
-              ("H-m C-f e" . psimac/spell/switch-to-english)
-              ("H-m C-f t" . psimac/spell/toggle-language)
-
-        )
-  )
+  ;; Bind keys inside flyspell-mode-map only after flyspell has loaded
+  (let ((map flyspell-mode-map))
+    (define-key map (kbd "C-:")        #'flyspell-auto-correct-previous-word)
+    (define-key map (kbd "M-TAB")      nil)
+    (define-key map [down-mouse-2]     nil)
+    (define-key map [mouse-2]          nil)
+    (define-key map [down-mouse-3]     nil)
+    (define-key map [mouse-3]          nil)
+    (define-key map (kbd "H-m C-f b")  #'flyspell-buffer)
+    (define-key map (kbd "H-m C-f r")  #'flyspell-region)
+    (define-key map (kbd "H-m C-f w")  #'flyspell-word)
+    (define-key map (kbd "H-m C-f c")  #'flyspell-check-previous-highlighted-word)
+    (define-key map (kbd "H-m C-f d")  #'psimacs/spell/add-word-to-dict)
+    (define-key map (kbd "H-m C-f g")  #'psimacs/spell/switch-to-german)
+    (define-key map (kbd "H-m C-f e")  #'psimacs/spell/switch-to-english)
+    (define-key map (kbd "H-m C-f t")  #'psimacs/spell/toggle-language)))
 #+end_src
 
 Package [[https://github.com/xuchunyang/flyspell-popup][flyspell-popup]] brings nice Popup Menu into play.
@@ -16206,191 +16429,134 @@ References:
 (use-package gptel
   :straight (gptel :host github :repo "karthink/gptel")
   :demand t
+  :init
+  (defun psimacs/gptel/disable-org-indent ()
+    (when (bound-and-true-p org-indent-mode)
+      (org-indent-mode -1)))
+
+  (defun psimacs/config/gptel-setup-auto-save ()
+    (add-hook 'before-save-hook #'psimacs/gptel/assign-default-filename nil 'local))
+
+  :hook ((gptel-mode . gptel-highlight-mode)
+         (gptel-mode . psimacs/gptel/disable-org-indent)
+         (gptel-mode . visual-line-mode)
+         (gptel-mode . visual-wrap-prefix-mode)
+         (gptel-mode . psimacs/config/gptel-setup-auto-save))
+
+  :bind (:map psimacs/config/global-key-map/common
+         ("C-c RET" . gptel-send))
+
   :config
-    (setq gptel-track-media         t
-          gptel-expert-commands     t
-          gptel-include-reasoning   'ignore
-          gptel-log-level           'info
-          gptel--debug              nil
-          gptel-model               'gpt-5-nano
-          ;gptel-model               'gpt-4.1-mini
-          gptel-default-mode        'org-mode
-          gptel-highlight-methods   '(face margin)
-    )
+  (setq gptel-track-media         t
+        gptel-expert-commands     t
+        gptel-include-reasoning   'ignore
+        gptel-log-level           'info
+        gptel--debug              nil
+        gptel-default-mode        'org-mode
+        gptel-highlight-methods   '(face margin))
 
-    (setq gptel-directives
-       '(
-         (default      . "You are a large language model living in Emacs and a helpful assistant. Use LaTeX, not unicode, for any mathematical answer. Answer using org-mode syntax, in particular make sure that code blocks are inside org code blocks. Respond concisely.")
-         (mathematics  . "Solve this mathematical formula. Just output the solution in LaTeX without giving any explanation.")
-         (copy-editing . "You are an editor specialized in academic paper in physics. You are here to help me generate the best text for my academic articles. I will provide you texts and I would like you to review them for any spelling, grammar, or punctuation errors. Do not stop at simple proofreading, if it is useful, propose to refine the content's structure, style, and clarity. Once you have finished editing the text, provide me with any necessary corrections or suggestions for improving the text. Please respect any LaTeX, org, or markdown command. Avoid passive form.")
-        )
-    )
+  (setq gptel-directives
+        '((default      . "You are a large language model living in Emacs and a helpful assistant. Use LaTeX, not unicode, for any mathematical answer. Answer using org-mode syntax, in particular make sure that code blocks are inside org code blocks. Respond concisely.")
+          (mathematics  . "Solve this mathematical formula. Just output the solution in LaTeX without giving any explanation.")
+          (copy-editing . "You are an editor specialized in academic paper in physics. You are here to help me generate the best text for my academic articles. I will provide you texts and I would like you to review them for any spelling, grammar, or punctuation errors. Do not stop at simple proofreading, if it is useful, propose to refine the content's structure, style, and clarity. Once you have finished editing the text, provide me with any necessary corrections or suggestions for improving the text. Please respect any LaTeX, org, or markdown command. Avoid passive form.")))
 
-    (add-to-list 'gptel-prompt-prefix-alist `(org-mode . ,(concat "*** me: " (format-time-string "[%Y-%m-%d]") "\n")))
+  (setf (alist-get 'org-mode gptel-prompt-prefix-alist)
+        (concat "*** me: " (format-time-string "[%Y-%m-%d]") "\n"))
 
-    ;;
-    ;; OpenAI
-    ;;
-    (setq gptel-api-key #'(lambda () (psimacs/config/read-key-value-from-file "Psimacs GPT API KEY" psimacs/config/keys-file)))
+  ;; OpenAI
+  (setq gptel-api-key
+        (lambda () (psimacs/config/read-key-value-from-file "Psimacs GPT API KEY" psimacs/config/keys-file)))
 
-    ;;
-    ;; Anthropic: makes this backend available to select
-    ;;
-    (gptel-make-anthropic "Claude"
-      :stream t
-      :key #'(lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file))
-    )
+  ;; Anthropic
+  (gptel-make-anthropic "Claude"
+    :stream t
+    :key (lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file)))
 
-    ;; To use Claude 3.7 Sonnet model in its “thinking” mode, you can define
-    ;; a second Claude backend and select it via the UI or elisp:
-    (gptel-make-anthropic "Claude-thinking" ;Any name you want
-      :stream t
-      :key #'(lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file))
-      :models '(claude-sonnet-4-5 claude-haiku-4-5 claude-opus-4-5 claude-sonnet-4-5-20250929 claude-haiku-4-5-20251001 claude-opus-4-5-20251101)
-      :request-params '(:thinking (:type "enabled" :budget_tokens 2048)
-                        :max_tokens 64000)
-    )
+  (gptel-make-anthropic "Claude-thinking"
+    :stream t
+    :key (lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file))
+    :models '(claude-sonnet-4-5 claude-haiku-4-5 claude-opus-4-5
+              claude-sonnet-4-5-20250929 claude-haiku-4-5-20251001 claude-opus-4-5-20251101)
+    :request-params '(:thinking (:type "enabled" :budget_tokens 2048)
+                      :max_tokens 64000))
 
-    ;;
-    ;; Github Copilot enterprise (GHE.com data residency)
-    ;;
-    (require 'gptel-gh)
+  ;; GitHub Copilot Enterprise (GHE.com data residency)
+  (require 'gptel-gh)
 
-    ;; Redirect gptel's hardcoded github.com endpoints to the GHE.com tenant.
-    (defun psimacs/config/gptel-gh-rewrite-url (orig url &rest args)
-      (apply orig
-             (replace-regexp-in-string
-              "\\`https://api\\.github\\.com"
-              (format "https://api.%s.ghe.com" psimacs/config/gh-ghe-subdomain)
-              (replace-regexp-in-string
-               "\\`https://github\\.com"
-               (format "https://%s.ghe.com" psimacs/config/gh-ghe-subdomain)
-               url))
-             args))
-    (advice-add 'gptel--url-retrieve :around #'psimacs/config/gptel-gh-rewrite-url)
+  (defun psimacs/config/gptel-gh-rewrite-url (orig url &rest args)
+    (let ((rewritten
+           (if (stringp url)
+               (replace-regexp-in-string
+                "\\`https://api\\.github\\.com"
+                (format "https://api.%s.ghe.com" psimacs/config/gh-ghe-subdomain)
+                (replace-regexp-in-string
+                 "\\`https://github\\.com"
+                 (format "https://%s.ghe.com" psimacs/config/gh-ghe-subdomain)
+                 url))
+             url)))
+      (apply orig rewritten args)))
+  (advice-add 'gptel--url-retrieve :around #'psimacs/config/gptel-gh-rewrite-url)
 
-    ;; Keep these tokens separate from a normal github.com Copilot login
-    (setq gptel-gh-github-token-file (expand-file-name "copilot/ghe-github-token" psimacs/config/session-dir)
-          gptel-gh-token-file        (expand-file-name "copilot/ghe-token"        psimacs/config/session-dir)
-    )
+  (setq gptel-gh-github-token-file (expand-file-name "copilot/ghe-github-token" psimacs/config/session-dir)
+        gptel-gh-token-file        (expand-file-name "copilot/ghe-token"        psimacs/config/session-dir))
 
-    (gptel-make-gh-copilot "Copilot-GHE"
-      :host (format "copilot-api.%s.ghe.com" psimacs/config/gh-ghe-subdomain)
-    )
+  (setq gptel-backend
+        (gptel-make-gh-copilot "Copilot-GHE"
+          :host (format "copilot-api.%s.ghe.com" psimacs/config/gh-ghe-subdomain))
+        gptel-model 'claude-sonnet-5.5)
 
-    ;;
-    ;; Google
-    ;;
-    ;(gptel-make-gemini "Gemini"
-    ;  :key "YOUR_GEMINI_API_KEY"
-    ;  :stream t
-    ;)
+  (when psimacs/system/is-win32-p
+    (setq gptel-curl-extra-args '("--ca-native")))
 
-    ;;
-    ;; Together.ai
-    ;;
-    ;;
-    ;(gptel-make-openai "TogetherAI"         ;Any name you want
-    ;  :host "api.together.xyz"
-    ;  :key "your-api-key"                   ;can be a function that returns the key
-    ;  :stream t
-    ;  :models '(;; has many more, check together.ai
-    ;            mistralai/Mixtral-8x7B-Instruct-v0.1
-    ;            codellama/CodeLlama-13b-Instruct-hf
-    ;            codellama/CodeLlama-34b-Instruct-hf))
+  (require 'gptel-integrations)
 
+  (defvar psimacs/config/gptel-chat-dir
+    (psimacs/file-system/concat-directory psimacs/config/roam-notes-dir "gptel")
+    "Directory in which to store gptel chat sessions.")
 
-    ;;
-    ;; OpenRouter
-    ;;
-    ;; OpenRouter offers an OpenAI compatible API
-    ;(gptel-make-openai "OpenRouter"               ;Any name you want
-    ;  :host "openrouter.ai"
-    ;  :endpoint "/api/v1/chat/completions"
-    ;  :stream t
-    ;  :key "your-api-key"                   ;can be a function that returns the key
-    ;  :models '(openai/gpt-3.5-turbo
-    ;            mistralai/mixtral-8x7b-instruct
-    ;            meta-llama/codellama-34b-instruct
-    ;            codellama/codellama-70b-instruct
-    ;            google/palm-2-codechat-bison-32k
-    ;            google/gemini-pro))
-
-    (setq gptel-backend (gptel-make-gh-copilot "Copilot-GHE"
-                            :host (format "copilot-api.%s.ghe.com" psimacs/config/gh-ghe-subdomain))
-          gptel-model 'claude-sonnet-5.5)
-
-    (when psimacs/system/is-win32-p
-        (setq gptel-curl-extra-args '("--ca-native"))
-    )
-
-    (require 'gptel-integrations)
-
-    (defvar psimacs/config/gptel-chat-dir (psimacs/file-system/concat-directory psimacs/config/roam-notes-dir "gptel")
-      "Directory in which to store gptel chat sessions.")
-
-    (defun psimacs/gptel/assign-default-filename ()
-        "Save dissociated gptel chat buffers to `psimacs/config/gptel-chat-dir' with a datetime prefix.
+  (defun psimacs/gptel/assign-default-filename ()
+    "Save dissociated gptel chat buffers to `psimacs/config/gptel-chat-dir' with a datetime prefix.
 Call `save-buffer' with a prefix argument (C-u C-x C-s) to choose a path manually."
-       (unless (or (buffer-file-name) current-prefix-arg)
-           (make-directory psimacs/config/gptel-chat-dir t)
-           (let* ((timestamp (format-time-string "%Y-%m-%d-%H-%M-%S-"))
-                  ;; Sanitize buffer name (e.g., "*ChatGPT*" -> "ChatGPT") or use a static default
-                  (default-name (replace-regexp-in-string
+    (unless (or (buffer-file-name) current-prefix-arg)
+      (make-directory psimacs/config/gptel-chat-dir t)
+      (let* ((timestamp (format-time-string "%Y-%m-%d-%H-%M-%S-"))
+             (default-name (replace-regexp-in-string
                             "[^a-zA-Z0-9_-]" ""
                             (replace-regexp-in-string " " "-" (buffer-name))))
-                  (ext (pcase major-mode
-                      ('org-mode ".org")
-                      ('markdown-mode ".md")
-                      (_ ".txt"))))
-             (setq buffer-file-name (file-name-concat psimacs/config/gptel-chat-dir (concat timestamp default-name ext)))
-             (rename-buffer (file-name-nondirectory buffer-file-name) t)
-           )
-       )
-    )
+             (ext (pcase major-mode
+                    ('org-mode ".org")
+                    ('markdown-mode ".md")
+                    (_ ".txt"))))
+        (setq buffer-file-name
+              (file-name-concat psimacs/config/gptel-chat-dir (concat timestamp default-name ext)))
+        (rename-buffer (file-name-nondirectory buffer-file-name) t))))
 
-    (defun psimacs/gptel/open-last-session ()
-      "Opens the last gptel chat session"
-      (interactive)
-      (let ((files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'")))
-        (find-file (car (last files)))
-        (gptel-mode 1)
-      )
-    )
+  (defun psimacs/gptel/open-last-session ()
+    "Open the last gptel chat session."
+    (interactive)
+    (if-let* ((dir-exists (file-directory-p psimacs/config/gptel-chat-dir))
+              (files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'"))
+              (last-file (car (last files))))
+        (progn
+          (find-file last-file)
+          (gptel-mode 1))
+      (message "No saved gptel sessions found.")))
 
-    (defun psimacs/gptel/view-last-session ()
-      "Opens the last gptel chat session"
-      (interactive)
-      (let ((files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'")))
-        (find-file-read-only (car (last files)))
-      )
-    )
+  (defun psimacs/gptel/view-last-session ()
+    "Open the last gptel chat session in read-only mode."
+    (interactive)
+    (if-let* ((dir-exists (file-directory-p psimacs/config/gptel-chat-dir))
+              (files (directory-files psimacs/config/gptel-chat-dir t "\\.org\\'"))
+              (last-file (car (last files))))
+        (find-file-read-only last-file)
+      (message "No saved gptel sessions found.")))
 
-    (defun psimacs/config/gptel-auto-save (_beg _end)
-      "Save the current gptel chat buffer automatically."
-      (when (bound-and-true-p gptel-mode)
-        (save-buffer)
-      )
-    )
+  (defun psimacs/config/gptel-auto-save (_beg _end)
+    "Save the current gptel chat buffer automatically."
+    (when (bound-and-true-p gptel-mode)
+      (save-buffer)))
 
-    (defun psimacs/config/gptel-setup-auto-save ()
-        (add-hook 'before-save-hook #'psimacs/gptel/assign-default-filename nil 'local)
-    )
-
-    (add-hook 'gptel-post-response-functions #'psimacs/config/gptel-auto-save)
-
-  :hook
-    (gptel-mode . gptel-highlight-mode)
-    (gptel-mode . (lambda() (org-indent-mode -1)))
-    (gptel-mode . visual-line-mode)
-    (gptel-mode . visual-wrap-prefix-mode)
-    (gptel-mode . psimacs/config/gptel-setup-auto-save)
-
-  :bind (
-         :map psimacs/config/global-key-map/common
-            ("C-c RET" . gptel-send)
-        )
-)
+  (add-hook 'gptel-post-response-functions #'psimacs/config/gptel-auto-save))
 #+end_src
 
 **** gptel-prompts
@@ -16410,17 +16576,14 @@ References:
 #+begin_src emacs-lisp :tangle config/init-advanced-ai.el :var file-description="Advanced AI setup"
 (use-package gptel-prompts
   :straight (gptel-prompts :host github :repo "jwiegley/gptel-prompts")
-  :after (gptel)
-  :demand t
+  :after gptel
   :init
-        (setq gptel-prompts-directory psimacs/config/prompt-dir)
-
+  (setq gptel-prompts-directory psimacs/config/prompt-dir)
+  (make-directory gptel-prompts-directory t)
   :config
-        (gptel-prompts-update)
-
-        ;; ensure prompts are updated if prompt files change
-        (gptel-prompts-add-update-watchers)
-)
+  (gptel-prompts-update)
+  ;; Ensure prompts are updated if prompt files change
+  (gptel-prompts-add-update-watchers))
 #+end_src
 
 **** gptel-magit
@@ -16429,10 +16592,7 @@ References:
 
 #+begin_src emacs-lisp :tangle config/init-advanced-ai.el :var file-description="Advanced AI setup"
 (use-package gptel-magit
-  :custom
-    (gptel-magit-model 'gpt-5-mini)
-  :hook (magit-mode . gptel-magit-install)
-)
+  :hook (magit-mode . gptel-magit-install))
 #+end_src
 
 **** gptel-agent
@@ -16544,33 +16704,16 @@ The basic commands:
 ;;
 (use-package agent-shell
   :straight (:host github :repo "xenodium/agent-shell")
-  ;:ensure-system-package (
-    ;(npm . "sudo dnf install -y npm")
-
-    ;(claude . "curl -fsSL https://claude.ai/install.sh | bash")
-
-    ;(sudo claude-code     . "npm install -g @anthropic-ai/claude-code")
-    ;(sudo claude-code-acp . "npm install -g @agentclientprotocol/claude-agent-acp")
-
-    ;(claude-code     . "npm install -g @anthropic-ai/claude-code")
-    ;(claude-code-acp . "npm install -g @agentclientprotocol/claude-agent-acp")
-
-    ;(sudo codex-acp . "npm install -g @zed-industries/codex-acp")
-
-    ;(codex-acp . "npm install -g @zed-industries/codex-acp")
-  ;)
+  :commands (agent-shell)
+  :hook (agent-shell-mode . agent-shell-completion-mode)
   :config
-    ;; With function
-    (setq agent-shell-anthropic-authentication
-          (agent-shell-anthropic-make-authentication
-           :api-key (lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file))
-           ))
+  (setq agent-shell-anthropic-authentication
+        (agent-shell-anthropic-make-authentication
+         :api-key (lambda () (psimacs/config/read-key-value-from-file "psimacs-claude-api-key" psimacs/config/keys-file))))
 
-    ;; With function
-    (setq agent-shell-openai-authentication
-          (agent-shell-openai-make-authentication
-           :api-key (lambda () (psimacs/config/read-key-value-from-file "Psimacs GPT API KEY" psimacs/config/keys-file))
-           ))
+  (setq agent-shell-openai-authentication
+        (agent-shell-openai-make-authentication
+         :api-key (lambda () (psimacs/config/read-key-value-from-file "Psimacs GPT API KEY" psimacs/config/keys-file))))
 
     ;(setq agent-shell-jetbrains-authentication
     ;      (agent-shell-jetbrains-make-authentication :none t
@@ -16587,85 +16730,30 @@ The basic commands:
     ;; Use Gemini CLI as the default.
     ;(setq agent-shell-preferred-agent-config (agent-shell-google-make-gemini-config))
 
-    ;; Dedicated side window on the right (like claude-code-ide)
-    (agent-shell-display-action
-     '((display-buffer-in-side-window)
-       (side . right)
-       (slot . 0)
-       (window-width . 90)))
 
-    ;(setq agent-shell-show-welcome-message nil))
+  ;; Dedicated side window on the right
+  (setq agent-shell-display-action
+        '((display-buffer-in-side-window)
+          (side . right)
+          (slot . 0)
+          (window-width . 90)))
 
-    ;; This enables "@" file completion and "/" command completion (not supported by all agents).
-    (agent-shell-completion-mode 1)
+  (setq agent-shell-prefer-viewport-interaction t)
 
-    ; For example, agent-shell-send* will insert text into the viewport
-    ; buffer instead of the shell buffer.  If no viewport buffer exists, one
-    ; will be created.
-    (setq agent-shell-prefer-viewport-interaction t) ; Non-nil makes agent-shell prefer viewport interaction
-                                                     ; over shell interaction.
-
-    ;(when (eq system-type 'windows-nt)
-    ;  (defun psimacs/config/agent-shell (orig-fun &rest args)
-    ;    "Run `agent-shell` with a temporary MSYS2-Bash configuration."
-    ;    (let* ((msys2-env (or (getenv "MSYS2_ENV") "ucrt64"))
-    ;           (explicit-shell-file-name psimacs/config/msys-runtime-exe)
-    ;           (shell-file-name psimacs/config/msys-runtime-exe)
-    ;           (explicit-bash.exe-args '("--login" "-i"))
-    ;           (shell-command-switch "-c")
-    ;           (process-environment (append (list (format "MSYSTEM=%s" msys2-env)
-    ;                                              "TERM=dumb"
-    ;                                              "EMACS=t")
-    ;                                        process-environment))
-    ;           ;; 1. Capture the buffer object returned by agent-shell
-    ;           (agent-buffer (apply orig-fun args)))
-    ;
-    ;      ;; 2. If a valid buffer was returned, configure the filters locally
-    ;      (when (buffer-live-p agent-buffer)
-    ;        (with-current-buffer agent-buffer
-    ;          ;; Add filters exclusively (locally) to this specific agent buffer
-    ;          (add-hook 'comint-output-filter-functions #'comint-strip-ctrl-m nil t)
-    ;          (add-hook 'comint-preoutput-filter-functions #'psimacs/config/bash-filter nil t)))
-    ;
-    ;      ;; Important: Return the buffer to the rest of the Emacs system
-    ;      agent-buffer))
-    ;
-    ;  ;; Attach the wrapper to agent-shell
-    ;  (advice-add 'agent-shell :around #'psimacs/config/agent-shell)
-    ;)
-
-    ;; see https://github.com/xenodium/agent-shell/issues/521
-    ;; Feature request: easier .agent-shell/ transcript directory management #521
-    ;;
-    ;(setq agent-shell-transcript-file-path-function
-    ;    (lambda ()
-    ;      (let* ((proj (or (and (fboundp 'project-current)
-    ;                            (project-current)
-    ;                            (file-name-nondirectory
-    ;                             (directory-file-name
-    ;                              (project-root (project-current)))))
-    ;                       "no-project"))
-    ;             (dir (expand-file-name
-    ;                   (format "agent-shell/transcripts/%s/" proj)
-    ;                   (or (getenv "XDG_STATE_HOME") "~/.local/state/"))))
-    ;        (make-directory dir t)
-    ;        (expand-file-name (format-time-string "%F-%H-%M-%S.md") dir))))
-
-  :bind (:map agent-shell-mode-map
-              ("RET"       . newline)
-              ("C-RET"     . agent-shell-ui-toggle-fragment-at-point)
-              ("C-c RET"   . shell-maker-submit)
-              ("C-c C-c"   . shell-maker-submit)
-              ("C-c C-k"   . agent-shell-interrupt)
-              ("H-c C-m M" . agent-shell-set-session-model)
-              ("H-c C-m m" . agent-shell-set-session-mode)
-              ("H-c C-m c" . agent-shell-cycle-session-mode)
-              ("H-c C-m C" . agent-shell-completion-mode)
-              ("H-c C-h m" . agent-shell-help-menu)
-              ("H-c C-h v" . agent-shell-viewport--help-menu)
-              ("H-c H-p"   . agent-shell-prompt-compose)
-        )
-)
+  ;; Bind keys inside agent-shell-mode-map only after agent-shell has loaded
+  (let ((map agent-shell-mode-map))
+    (define-key map (kbd "RET")       #'newline)
+    (define-key map (kbd "C-RET")     #'agent-shell-ui-toggle-fragment-at-point)
+    (define-key map (kbd "C-c RET")   #'shell-maker-submit)
+    (define-key map (kbd "C-c C-c")   #'shell-maker-submit)
+    (define-key map (kbd "C-c C-k")   #'agent-shell-interrupt)
+    (define-key map (kbd "H-c C-m M") #'agent-shell-set-session-model)
+    (define-key map (kbd "H-c C-m m") #'agent-shell-set-session-mode)
+    (define-key map (kbd "H-c C-m c") #'agent-shell-cycle-session-mode)
+    (define-key map (kbd "H-c C-m C") #'agent-shell-completion-mode)
+    (define-key map (kbd "H-c C-h m") #'agent-shell-help-menu)
+    (define-key map (kbd "H-c C-h v") #'agent-shell-viewport--help-menu)
+    (define-key map (kbd "H-c H-p")   #'agent-shell-prompt-compose)))
 #+end_src
 
 **** Agent Shell ORG Tanscript
@@ -16682,9 +16770,11 @@ or a directory of your choice, with content converted from /markdown/ to /org-mo
 (use-package agent-shell-org-transcript
   :straight (:host github :repo "lllShamanlll/agent-shell-org-transcript")
   :after agent-shell
-  :config
-    (setq agent-shell-org-transcript-directory (psimacs/file-system/concat-directory psimacs/config/roam-notes-dir "agent-shell"))
-)
+  :demand t
+  :init
+  (setq agent-shell-org-transcript-directory
+        (psimacs/file-system/concat-directory psimacs/config/roam-notes-dir "agent-shell"))
+  (make-directory agent-shell-org-transcript-directory t))
 #+end_src
 
 **** Agent Shell Math Renderer
@@ -16711,33 +16801,33 @@ References:
   ;;
   ;; Agent Shell Math Renderer
   ;;
-  (use-package latex-to-svg-backend
-      :straight (latex-to-svg-backend
-               :type git :host github
-               :repo "alberti42/latex-to-svg-backend"
-  	     :files (:defaults "*.el")
-  	     )
-  )
+(use-package latex-to-svg-backend
+  :straight (latex-to-svg-backend
+             :type git :host github
+             :repo "alberti42/latex-to-svg-backend")
+  :config
+  ;; Shared across both agent-shell-math-renderer and latex-to-svg (precompiled into .fmt)
+  (setq latex-to-svg-backend-preamble-packages
+        "\\usepackage{physics}\n\\usepackage{siunitx}"))
 
-  (use-package latex-to-svg
-      :straight (latex-to-svg
-               :type git :host github
-               :repo "alberti42/latex-to-svg")
-  )
+(use-package latex-to-svg
+  :straight (latex-to-svg
+             :type git :host github
+             :repo "alberti42/latex-to-svg")
+  :after latex-to-svg-backend)
 
-  (use-package agent-shell-math-renderer
-    :straight (agent-shell-math-renderer
-               :type git :host github
-               :repo "alberti42/agent-shell-math-renderer")
-    :after agent-shell
-    :config
-      (setq agent-shell-math-renderer-enabled t)
-      (setq agent-shell-math-renderer-render-submitted-prompts t)
-      (setq agent-shell-math-renderer-appended-preamble
-            "\\usepackage{physics}
-             \\usepackage{siunitx}"
-      )
-  )
+(use-package agent-shell-math-renderer
+  :straight (agent-shell-math-renderer
+             :type git :host github
+             :repo "alberti42/agent-shell-math-renderer")
+  :after (agent-shell latex-to-svg-backend)
+  :hook (agent-shell-mode . agent-shell-math-renderer-mode)
+  :config
+  (setq agent-shell-math-renderer-render-submitted-prompts t)
+
+  ;; Re-tint and rescale equations dynamically when switching themes or frame fonts
+  (add-hook 'enable-theme-functions #'agent-shell-math-renderer-on-appearance-change)
+  (add-hook 'after-setting-font-hook #'agent-shell-math-renderer-on-appearance-change))
 #+end_src
 
 **** CANCELED Agent Shell Sidebar
@@ -16760,22 +16850,15 @@ The basic commands:
 ;; Agent Shell Sidebar
 ;;
 (use-package agent-shell-sidebar
-  :after agent-shell
-  ;:straight (:host github :repo "cmacrae/agent-shell-sidebar")
-  :straight nil
-  :load-path "./work-lisp/agent-shell-sidebar-2"
+  :straight (:host github :repo "cmacrae/agent-shell-sidebar")
+  :bind (("C-c a s" . agent-shell-sidebar-toggle)
+         ("C-c a f" . agent-shell-sidebar-toggle-focus))
   :config
-    (setq agent-shell-sidebar-width         "25%")
-    (setq agent-shell-sidebar-minimum-width  80)
-    (setq agent-shell-sidebar-maximum-width "50%")
-    (setq agent-shell-sidebar-position      'right)
-    (setq agent-shell-sidebar-locked         t)
-    ;(setq agent-shell-sidebar-default-config nil) ;;(agent-shell-anthropic-make-claude-code-config))
-  :bind (
-         ("C-c a s" . agent-shell-sidebar-toggle)
-         ("C-c a f" . agent-shell-sidebar-toggle-focus)
-        )
-)
+  (setq agent-shell-sidebar-width         "25%"
+        agent-shell-sidebar-minimum-width  80
+        agent-shell-sidebar-maximum-width "50%"
+        agent-shell-sidebar-position      'right
+        agent-shell-sidebar-locked         t))
 #+end_src
 
 *** Aidermacs
@@ -17826,277 +17909,214 @@ And the final [[https://github.com/emacs-dashboard/emacs-dashboard][dashboard]] 
 ;; The dashboard configuration
 ;;
 (use-package dashboard
-    :demand t
-    :after page-break-lines
-    :diminish dashboard-mode
-    :functions (all-the-icons-faicon
-                all-the-icons-material
-                winner-undo
-                widget-forward
-                persp-load-state-from-file
-               )
-    :defines (  persp-save-dir
-                persp-auto-save-fname
-              )
-    :custom-face (dashboard-heading ((t (:inherit (font-lock-string-face bold)))))
-    :hook (dashboard-mode . (lambda () (setq-local frame-title-format "")))
-    :config
-        (setq dashboard-page-separator "\n\f\n")
+  :after (page-break-lines all-the-icons)
+  :demand t
+  :diminish dashboard-mode
+  :functions (all-the-icons-faicon
+              all-the-icons-material
+              all-the-icons-octicon
+              winner-undo
+              widget-forward
+              persp-load-state-from-file)
+  :defines (persp-save-dir
+            persp-auto-save-fname)
+  :custom-face
+  (dashboard-heading ((t (:inherit (font-lock-string-face bold)))))
+  :config
+  (setq dashboard-page-separator "\n\f\n")
+  (setq dashboard-projects-backend 'projectile)
 
-        (setq dashboard-projects-backend 'projectile)
-        (setq initial-buffer-choice (lambda () (get-buffer-create "*dashboard*")))
+  ;; Let dashboard-setup-startup-hook manage initial-buffer-choice so
+  ;; files passed via CLI or emacsclient are never shadowed by *dashboard*.
+  (setq dashboard-banner-logo-title "PSIMACS - Don't Panic!")
+  (setq dashboard-startup-banner (or psimacs/config/logo-file 'official))
 
-        (setq dashboard-banner-logo-title "PSIMACS - Don't Panic!")
-        (setq dashboard-startup-banner (or psimacs/config/logo-file 'official))
+  (setq dashboard-center-content t)
+  (setq dashboard-icon-type 'all-the-icons)
+  (setq dashboard-set-heading-icons t)
+  (setq dashboard-set-file-icons t)
 
-        (setq dashboard-center-content t)
-        (setq dashboard-show-shortcuts nil)
+  (setq dashboard-heading-icons '((recents   . "file-text")
+                                  (bookmarks . "bookmark")
+                                  (projects  . "briefcase")
+                                  (agenda    . "calendar")
+                                  (registers . "database")))
 
-        (setq dashboard-set-heading-icons t)
-        (setq dashboard-set-file-icons t)
+  (setq dashboard-items '((recents   . 10)
+                          (bookmarks .  5)
+                          (projects  . 10)
+                          (agenda    .  5)
+                          (registers .  5)))
 
-        (setq dashboard-heading-icons '(
-                                            (recents   . "file-text")
-                                            (bookmarks . "bookmark")
-                                            (projects  . "briefcase")
-                                            (agenda    . "calendar")
-                                            (registers . "database")
-                                       ))
+  (setq dashboard-startupify-list '(dashboard-insert-banner
+                                    dashboard-insert-newline
+                                    dashboard-insert-navigator
+                                    dashboard-insert-newline
+                                    dashboard-insert-init-info
+                                    dashboard-insert-items
+                                    dashboard-insert-newline
+                                    dashboard-insert-footer))
 
-        (setq dashboard-items '(
-                                (recents   . 10)
-                                (bookmarks .  5)
-                                (projects  . 10)
-                                (agenda    .  5)
-                                (registers .  5)
-                               ))
+  (setq dashboard-navigator-buttons
+        `(((,(all-the-icons-octicon "mark-github" :height 1.1 :v-adjust 0.0)
+            "Homepage"
+            "Browse homepage"
+            (lambda (&rest _) (browse-url psimacs/config/homepage)))
+           (,(all-the-icons-material "restore" :height 1.35 :v-adjust -0.24)
+            "Restore"
+            "Restore previous session"
+            (lambda (&rest _) (psimacs/dashboard/restore-previous-session)))
+           (,(all-the-icons-octicon "tools" :height 1.0 :v-adjust 0.0)
+            "Settings"
+            "Open custom file"
+            (lambda (&rest _) (find-file psimacs/config/custom-file)))
+           (,(all-the-icons-faicon "question" :height 1.2 :v-adjust -0.1)
+            ""
+            "Help (?/h)"
+            (lambda (&rest _) (psimacs/hydra/dashboard/body))
+            font-lock-string-face))))
 
-        (setq dashboard-startupify-list
-                              '(dashboard-insert-banner
-                                ;dashboard-insert-newline
-                                ;dashboard-insert-banner-title
-                                dashboard-insert-newline
-                                dashboard-insert-navigator
-                                dashboard-insert-newline
-                                dashboard-insert-init-info
-                                dashboard-insert-items
-                                dashboard-insert-newline
-                                dashboard-insert-footer))
+  (setq dashboard-init-info "Don't panic!")
+  (setq dashboard-footer-messages '("Psimacs is pretty cool!"))
+  (setq dashboard-footer-icon (all-the-icons-octicon "dashboard"
+                                                     :height 1.1
+                                                     :v-adjust -0.05
+                                                     :face 'font-lock-keyword-face))
 
+  (setq dashboard-projects-switch-function #'counsel-projectile-switch-project-by-name)
+  (setq dashboard-week-agenda t)
+  (setq dashboard-org-agenda-categories '("Tasks" "Appointments"))
 
+  (dashboard-setup-startup-hook)
 
+  (defvar psimacs/config/dashboard-recover-layout-p nil
+    "Whether to recover the previous window layout when quitting dashboard.")
 
-        ;; Format: "(icon title help action face prefix suffix)"
-        (setq dashboard-navigator-buttons
-              `(
-                (
-                   (,(all-the-icons-octicon "mark-github" :height 1.1 :v-adjust 0.0)
-                    "Homepage"
-                    "Browse homepage"
-                    (lambda (&rest _) (browse-url psimacs/config/homepage)))
-                   (,(all-the-icons-material "restore" :height 1.35 :v-adjust -0.24)
-                    "Restore"
-                    "Restore previous session"
-                    (lambda (&rest _) (psimacs/dashboard/restore-previous-session)))
-                   (,(all-the-icons-octicon "tools" :height 1.0 :v-adjust 0.0)
-                    "Settings"
-                    "Open custom file"
-                    (lambda (&rest _) (find-file psimacs/config/custom-file)))
-                   (,(all-the-icons-faicon "question" :height 1.2 :v-adjust -0.1)
-                    ""
-                    "Help (?/h)"
-                    (lambda (&rest _) (psimacs/hydra/dashboard/body))
-                    font-lock-string-face)
-                )
-              ))
+  (defun psimacs/dashboard/browse-homepage ()
+    "Browse the GitHub page of Psimacs."
+    (interactive)
+    (browse-url psimacs/config/homepage))
 
-        (setq dashboard-init-info "Don't panic!")
-        (setq dashboard-footer-messages '("Psimacs is pretty cool!"))
-        (setq dashboard-footer-icon (all-the-icons-octicon "dashboard"
-                                        :height 1.1
-                                        :v-adjust -0.05
-                                        :face 'font-lock-keyword-face))
+  (defun psimacs/dashboard/restore-session (fname)
+    "Restore the specified session FNAME."
+    (interactive (list (read-file-name "Load perspectives from a file: " persp-save-dir)))
+    (when (bound-and-true-p persp-mode)
+      (message "Restoring session...")
+      (quit-window t)
+      (condition-case-unless-debug err
+          (persp-load-state-from-file fname)
+        (error "Error: Unable to restore session -- %s" err))
+      (message "Restoring session...done")))
 
-        (setq dashboard-projects-switch-function 'counsel-projectile-switch-project-by-name)
+  (defun psimacs/dashboard/restore-previous-session ()
+    "Restore the previous session."
+    (interactive)
+    (when (bound-and-true-p persp-mode)
+      (psimacs/dashboard/restore-session persp-auto-save-fname)))
 
-        (setq dashboard-week-agenda t)
-        (setq dashboard-org-agenda-categories '("Tasks" "Appointments"))
-        ;(setq dashboard-filter-agenda-entry dashboard-no-filter-agenda)
+  (defun psimacs/dashboard/open-custom-file ()
+    "Open or create `psimacs/config/custom-file'."
+    (interactive)
+    (when (file-exists-p psimacs/config/custom-file)
+      (find-file psimacs/config/custom-file)))
 
-        (dashboard-setup-startup-hook)
+  (defun psimacs/dashboard/goto-recent-files ()
+    "Go to recent files."
+    (interactive)
+    (when-let ((func (local-key-binding "r")))
+      (funcall func)))
 
-        (defvar psimacs/config/dashboard-recover-layout-p nil
-          "Whether recovers the layout.")
+  (defun psimacs/dashboard/goto-projects ()
+    "Go to projects."
+    (interactive)
+    (when-let ((func (local-key-binding "p")))
+      (funcall func)))
 
-        (defun psimacs/dashboard/browse-homepage ()
-          "Browse the Github page of Psimacs."
-          (interactive)
-          (browse-url psimacs/config/homepage)
-        )
+  (defun psimacs/dashboard/goto-bookmarks ()
+    "Go to bookmarks."
+    (interactive)
+    (when-let ((func (local-key-binding "m")))
+      (funcall func)))
 
-        (defun psimacs/dashboard/restore-session (fname)
-          "Restore the specified session FNAME."
-          (interactive (list (read-file-name "Load perspectives from a file: " persp-save-dir)))
-          (when (bound-and-true-p persp-mode)
-            (message "Restoring session...")
-            (quit-window t)
-            (condition-case-unless-debug err
-                (persp-load-state-from-file fname)
-              (error "Error: Unable to restore session -- %s" err))
-            (message "Restoring session...done"))
-        )
+  (defun psimacs/dashboard/goto-registers ()
+    "Go to registers."
+    (interactive)
+    (when-let ((func (local-key-binding "e")))
+      (funcall func)))
 
-        (defun psimacs/dashboard/restore-previous-session ()
-          "Restore the previous session."
-          (interactive)
-          (when (bound-and-true-p persp-mode)
-            (psimacs/dashboard/restore-session persp-auto-save-fname))
-        )
+  (defun psimacs/dashboard/goto-agendas ()
+    "Go to agendas."
+    (interactive)
+    (when-let ((func (local-key-binding "a")))
+      (funcall func)))
 
-        (defun psimacs/dashboard/open-custom-file ()
-          "Open or create `psimacs/config/custom-file'."
-          (interactive)
-          (when (file-exists-p psimacs/config/custom-file)
-            (find-file psimacs/config/custom-file)
-           )
-        )
+  (defun psimacs/dashboard/open-dashboard ()
+    "Open the *dashboard* buffer and jump to the first widget."
+    (interactive)
+    (if (> (length (window-list-1))
+           (if (and (fboundp 'treemacs-current-visibility)
+                    (eq (treemacs-current-visibility) 'visible))
+               2
+             1))
+        (setq psimacs/config/dashboard-recover-layout-p t))
 
-        (defun psimacs/dashboard/goto-recent-files ()
-          "Go to recent files."
-          (interactive)
-          (let ((func (local-key-binding "r")))
-            (and func (funcall func))))
+    (delete-other-windows)
+    (dashboard-refresh-buffer)
+    (psimacs/dashboard/goto-recent-files))
 
-        (defun psimacs/dashboard/goto-projects ()
-          "Go to projects."
-          (interactive)
-          (let ((func (local-key-binding "p")))
-            (and func (funcall func))))
+  (defun psimacs/dashboard/quit-dashboard ()
+    "Quit dashboard window."
+    (interactive)
+    (quit-window t)
+    (when (and psimacs/config/dashboard-recover-layout-p
+               (bound-and-true-p winner-mode))
+      (winner-undo)
+      (setq psimacs/config/dashboard-recover-layout-p nil)))
 
-        (defun psimacs/dashboard/goto-bookmarks ()
-          "Go to bookmarks."
-          (interactive)
-          (let ((func (local-key-binding "m")))
-            (and func (funcall func))))
+  (use-package avy-dashboard :straight nil)
 
-        (defun psimacs/dashboard/goto-registers ()
-          "Go to registers."
-          (interactive)
-          (let ((func (local-key-binding "e")))
-            (and func (funcall func))))
+  :pretty-hydra
+  (psimacs/hydra/dashboard
+   (:title (psimacs/config/pretty-hydra-title "Dashboard" 'material "dashboard"
+                                              :height 1.2
+                                              :v-adjust -0.2)
+    :color pink
+    :quit-key "q")
+   ("Navigator"
+    (("H" psimacs/dashboard/browse-homepage          "homepage"           :exit t)
+     ("R" psimacs/dashboard/restore-previous-session "restore session"    :exit t)
+     ("L" psimacs/dashboard/restore-session          "list sessions"      :exit t)
+     ("S" psimacs/dashboard/open-custom-file         "customization file" :exit t))
+    "Section"
+    (("r" psimacs/dashboard/goto-recent-files "recent files")
+     ("m" psimacs/dashboard/goto-bookmarks    "bookmarks")
+     ("p" psimacs/dashboard/goto-projects     "projects")
+     ("a" psimacs/dashboard/goto-agendas      "agendas")
+     ("e" psimacs/dashboard/goto-registers    "registers"))
+    "Item"
+    (("RET"     widget-button-press "open item" :exit t)
+     ("<tab>"   widget-forward      "next item")
+     ("S-<tab>" widget-backward     "prev item"))
+    "Line"
+    (("j" dashboard-next-line     "next line")
+     ("k" dashboard-previous-line "prev line"))
+    "Misc"
+    (("C-<f8>" psimacs/dashboard/open-dashboard "open dashboard"    :exit t)
+     ("g"      dashboard-refresh-buffer         "refresh dashboard" :exit t)
+     ("Q"      psimacs/dashboard/quit-dashboard "quit dashboard"    :exit t)
+     ("q"      nil                              "quit hydra"        :exit t))))
 
-        (defun psimacs/dashboard/goto-agendas ()
-          "Go to agendas."
-          (interactive)
-          (let ((func (local-key-binding "a")))
-            (and func (funcall func))))
-
-
-        (declare-function dashboard-insert-startupify-lists "dashboard" (&optional ARG))
-
-        (defun psimacs/dashboard/open-dashboard ()
-          "Open the *dashboard* buffer and jump to the first widget."
-          (interactive)
-          ;; Check if need to recover layout
-          (if (> (length (window-list-1))
-                 ;; exclude `treemacs' window
-                 (if (and (fboundp 'treemacs-current-visibility)
-                          (eq (treemacs-current-visibility) 'visible))
-                     2
-                   1))
-              (setq psimacs/config/dashboard-recover-layout-p t))
-
-          (delete-other-windows)
-
-          (switch-to-buffer dashboard-buffer-name)
-          (dashboard-mode)
-          (dashboard-insert-startupify-lists)
-          (dashboard-refresh-buffer)
-
-          ;; Jump to the first section
-          (psimacs/dashboard/goto-recent-files)
-
-          ;; Refresh dashboard buffer
-          ;(when (get-buffer dashboard-buffer-name)
-          ;  (kill-buffer dashboard-buffer-name))
-
-          ;(dashboard-insert-startupify-lists)
-          ;(switch-to-buffer dashboard-buffer-name)
-
-          ;; Jump to the first section
-          ;(psimacs/dashboard/goto-recent-files)
-        )
-
-        (defun psimacs/dashboard/quit-dashboard ()
-          "Quit dashboard window."
-          (interactive)
-          (quit-window t)
-          (when (and psimacs/config/dashboard-recover-layout-p
-                     (bound-and-true-p winner-mode))
-            (winner-undo)
-            (setq psimacs/config/dashboard-recover-layout-p nil)))
-
-        (use-package avy-dashboard :straight nil)
-
-    :pretty-hydra
-        (
-         psimacs/hydra/dashboard
-         (
-          :title (psimacs/config/pretty-hydra-title "Dashboard" 'material "dashboard"
-          :height 1.2
-          :v-adjust -0.2)
-          :color pink
-          :quit-key "q"
-         )
-         ( "Navigator"
-           (
-             ("H" psimacs/dashboard/browse-homepage          "homepage"           :exit t)
-             ("R" psimacs/dashboard/restore-previous-session "restore session"    :exit t)
-             ("L" psimacs/dashboard/restore-session          "list sessions"      :exit t)
-             ("S" psimacs/dashboard/open-custom-file         "customization file" :exit t)
-           )
-           "Section"
-           (
-             ("r" psimacs/dashboard/goto-recent-files "recent files")
-             ("m" psimacs/dashboard/goto-bookmarks    "bookmarks")
-             ("p" psimacs/dashboard/goto-projects     "projects")
-             ("a" psimacs/dashboard/goto-agendas      "agendas")
-             ("e" psimacs/dashboard/goto-registers    "registers")
-           )
-           "Item"
-           (
-             ("RET"     widget-button-press "open item" :exit t)
-             ("<tab>"   widget-forward      "next item")
-             ("S-<tab>" widget-backward     "prev item")
-           )
-           "Line"
-           (
-             ("j"     dashboard-next-line           "next line")
-             ("k"     dashboard-previous-line       "prev line")
-           )
-           "Misc"
-           (
-             ("C-<f8>" psimacs/dashboard/open-dashboard "open dashboard"    :exit t)
-             ("g"      dashboard-refresh-buffer         "refresh dashboard" :exit t)
-             ("Q"      psimacs/dashboard/quit-dashboard "quit dashboard"    :exit t)
-             ("q"      nil                              "quit hydra"        :exit t)
-           )
-         )
-        )
-    :bind (
-           ("C-<f8>" . psimacs/dashboard/open-dashboard)
-           :map dashboard-mode-map
-           ("H" . psimacs/dashboard/browse-homepage)
-           ("R" . psimacs/dashboard/restore-previous-session)
-           ("L" . psimacs/dashboard/restore-session)
-           ("S" . psimacs/dashboard/open-custom-file)
-           ("q" . psimacs/dashboard/quit-dashboard)
-           ("Q" . psimacs/dashboard/quit-dashboard)
-           ("h" . psimacs/hydra/dashboard/body)
-           ("?" . psimacs/hydra/dashboard/body)
-           ("a" . avy-dashboard)
-          )
-)
+  :bind (("C-<f8>" . psimacs/dashboard/open-dashboard)
+         :map dashboard-mode-map
+         ("H" . psimacs/dashboard/browse-homepage)
+         ("R" . psimacs/dashboard/restore-previous-session)
+         ("L" . psimacs/dashboard/restore-session)
+         ("S" . psimacs/dashboard/open-custom-file)
+         ("q" . psimacs/dashboard/quit-dashboard)
+         ("Q" . psimacs/dashboard/quit-dashboard)
+         ("h" . psimacs/hydra/dashboard/body)
+         ("?" . psimacs/hydra/dashboard/body)
+         ("a" . avy-dashboard)))
 #+end_src
 
 ** Magit
@@ -19211,67 +19231,58 @@ See also:
 ;; Support Debug servers
 ;;
 (use-package dap-mode
-    :after lsp-mode
-    :commands (dap-mode dap-debug dap-debug-edit-template dap-auto-configure-mode)
-    :config
-        (dap-auto-configure-mode)
-        (setq dap-breakpoints-file    psimacs/config/dap-breakpoints-file)
-        (setq dap-ui-repl-history-dir psimacs/config/dap-ui-repl-history-dir)
+  :after lsp-mode
+  :commands (dap-mode dap-debug dap-debug-edit-template dap-auto-configure-mode psimacs/dap/run-to-cursor)
+  :init
+  (setq dap-breakpoints-file    psimacs/config/dap-breakpoints-file
+        dap-ui-repl-history-dir psimacs/config/dap-ui-repl-history-dir)
 
-        ;;(setq dap-auto-configure-features '(sessions locals tooltip))
-        ;;(setq dap-auto-configure-features '(sessions locals breakpoints expressions controls tooltip))
-        ;;(dap-mode 1)
-        ;;(dap-ui-mode 1)
-        ;;(dap-tooltip-mode 1)
-        ;;(tooltip-mode 1)
-        ;;(dap-ui-controls-mode 1)
+  (defun psimacs/dap/run-to-cursor ()
+    "Add a breakpoint at point and continue execution."
+    (interactive)
+    (call-interactively #'dap-breakpoint-add)
+    (call-interactively #'dap-continue))
 
-        (defun psimacs/dap/run-to-cursor ()
-          "Run to cursor."
-          (interactive)
-          ;(save-excursion
-            (call-interactively #'dap-breakpoint-add)
-            (call-interactively #'dap-continue)
-          ;)
-        )
+  :config
+  (dap-auto-configure-mode 1)
 
-    ;; currently I do not like that the hydra is always shown
-    ;:hook (
-    ;        (dap-stopped . (lambda (arg) (call-interactively #'dap-hydra)))
-    ;      )
-    :bind (:map dap-mode-map
-           ("<f5>"     . dap-debug)
-           ("M-<f5>"   . dap-debug-last)
-           ("C-M-<f5>" . dap-debug-recent)
-           ("C-S-<f5>" . dap-debug-restart)
-           ("S-<f5>"   . dap-disconnect)
+  ;; Uncomment if you want dap-hydra to open automatically when hitting a breakpoint:
+  ;; (defun psimacs/dap/open-hydra (&rest _)
+  ;;   (call-interactively #'dap-hydra))
+  ;; (add-hook 'dap-stopped-hook #'psimacs/dap/open-hydra)
 
-           ("<f6>"     . dap-continue)
-           ("S-<f6>"   . dap-restart-frame)
+  ;; Bind keys inside dap-mode-map only after dap-mode is actually loaded
+  (let ((map dap-mode-map))
+    (define-key map (kbd "<f5>")     #'dap-debug)
+    (define-key map (kbd "M-<f5>")   #'dap-debug-last)
+    (define-key map (kbd "C-M-<f5>") #'dap-debug-recent)
+    (define-key map (kbd "C-S-<f5>") #'dap-debug-restart)
+    (define-key map (kbd "S-<f5>")   #'dap-disconnect)
 
-           ("<f7>"     . dap-hydra)
+    (define-key map (kbd "<f6>")     #'dap-continue)
+    (define-key map (kbd "S-<f6>")   #'dap-restart-frame)
 
-           ("<f9>"     . dap-breakpoint-toggle)
-           ("C-<f9>"   . dap-breakpoint-add)
-           ("S-<f9>"   . dap-breakpoint-delete)
-           ("C-S-<f9>" . dap-breakpoint-delete-all)
-           ("M-<f9>"   . dap-breakpoint-condition)
-           ("C-M-<f9>" . dap-breakpoint-hit-condition)
-           ("S-M-<f9>" . dap-breakpoint-log-message)
+    (define-key map (kbd "<f7>")     #'dap-hydra)
 
-           ("<f10>"    . dap-next)
-           ("C-<f10>"  . psimacs/dap/run-to-cursor)
-           ("<f11>"    . dap-step-in)
-           ("S-<f11>"  . dap-step-out)
+    (define-key map (kbd "<f9>")     #'dap-breakpoint-toggle)
+    (define-key map (kbd "C-<f9>")   #'dap-breakpoint-add)
+    (define-key map (kbd "S-<f9>")   #'dap-breakpoint-delete)
+    (define-key map (kbd "C-S-<f9>") #'dap-breakpoint-delete-all)
+    (define-key map (kbd "M-<f9>")   #'dap-breakpoint-condition)
+    (define-key map (kbd "C-M-<f9>") #'dap-breakpoint-hit-condition)
+    (define-key map (kbd "S-M-<f9>") #'dap-breakpoint-log-message)
 
-           :map lsp-command-map
-           ("<tab>"   . company-indent-or-complete-common)
-           ("C-c h d" . dap-hydra)
+    (define-key map (kbd "<f10>")    #'dap-next)
+    (define-key map (kbd "C-<f10>")  #'psimacs/dap/run-to-cursor)
+    (define-key map (kbd "<f11>")    #'dap-step-in)
+    (define-key map (kbd "S-<f11>")  #'dap-step-out))
 
-           :map psimacs/config/global-key-map/hydra
-           ("d"       . dap-hydra)
-         )
-)
+  :bind (:map lsp-command-map
+         ("<tab>"   . company-indent-or-complete-common)
+         ("C-c h d" . dap-hydra)
+
+         :map psimacs/config/global-key-map/hydra
+         ("d"       . dap-hydra)))
 #+end_src
 
 *** LSP-Mode
@@ -19345,139 +19356,81 @@ Following a survey of the [[https://emacs-lsp.github.io/lsp-mode/][lsp-mode]] co
 ;; Support language servers
 ;;
 (use-package lsp-mode
-    :commands (lsp lsp-deferred company-lsp)
-    :init
-        (setq lsp-log-io nil)
+  :commands (lsp lsp-deferred)
+  :init
+  ;; Must be set BEFORE lsp-mode loads/compiles
+  (setq lsp-use-plists t)
+  (setq lsp-keymap-prefix "C-c l")
+  (setq lsp-session-file psimacs/config/lsp-session-file)
+  (setq lsp-server-install-dir psimacs/config/lsp-server-install-dir)
 
-        (setq lsp-keymap-prefix "C-c l")
+  (setq lsp-log-io nil)
+  (setq lsp-keep-workspace-alive nil)
+  (setq lsp-enable-folding nil
+        lsp-enable-text-document-color nil
+        lsp-enable-on-type-formatting nil
+        lsp-headerline-breadcrumb-enable nil)
 
-        (setq lsp-session-file psimacs/config/lsp-session-file)
-        (setq lsp-server-install-dir psimacs/config/lsp-server-install-dir)
+  (setq lsp-idle-delay 0.500
+        lsp-auto-guess-root t
+        lsp-enable-indentation t
+        lsp-enable-imenu t
+        lsp-file-watch-threshold 15000
+        lsp-prefer-flymake nil
+        lsp-enable-symbol-highlighting t
+        lsp-lens-enable t
+        lsp-modeline-code-actions-enable t
+        lsp-completion-enable t
+        lsp-enable-completion-at-point t
+        lsp-modeline-diagnostics-enable nil
+        lsp-signature-auto-activate nil
+        lsp-modeline-workspace-status-enable t
+        lsp-semantic-tokens-enable t
+        lsp-progress-spinner-type 'progress-bar-filled
+        lsp-enable-file-watchers t)
 
-        ;;(setq lsp-yaml-schema-store-local-db psimacs/config/lsp-yaml-schema-store-local-db-file)
+  (defun psimacs/lsp/setup-company-backends ()
+    (setq-local company-backends
+                '((company-capf
+                   company-keywords
+                   company-abbrev
+                   company-dabbrev
+                   company-dabbrev-code
+                   company-files
+                   company-yasnippet))))
 
-        ;; Don't auto-kill LSP server after last workspace buffer is killed, because I
-        ;; will do it for you, after `+lsp-defer-shutdown' seconds.
-        (setq lsp-keep-workspace-alive nil)
+  :hook ((lsp-mode . lsp-enable-which-key-integration)
+         (lsp-mode . psimacs/lsp/setup-company-backends))
 
-        ;; Disable features that have great potential to be slow.
-        (setq lsp-enable-folding nil
-              lsp-enable-text-document-color nil)
-        ;; Reduce unexpected modifications to code
-        (setq lsp-enable-on-type-formatting nil)
-        ;; Make breadcrumbs opt-in; they're redundant with the modeline and imenu
-        (setq lsp-headerline-breadcrumb-enable nil)
+  :config
+  (put 'lsp-clients-clangd-args 'safe-local-variable #'consp)
 
-        (setq lsp-idle-delay 0.500)
+  (setq lsp-enable-dap-auto-configure t)
+  (setq lsp-clangd-binary-path psimacs/config/clangd-runtime-exe)
+  (setq lsp-clients-clangd-executable psimacs/config/clangd-runtime-exe)
 
-        (setq lsp-auto-guess-root t)
-        (setq lsp-enable-indentation t)
-        (setq lsp-enable-imenu t)
-        (setq lsp-file-watch-threshold 15000)
-        (setq lsp-prefer-flymake nil)
+  ;; See clangd(1) manpage
+  (setq lsp-clients-clangd-args
+        '("-j=8"
+          "--enable-config"
+          "--pretty"
+          "--all-scopes-completion"
+          "--background-index"
+          "--clang-tidy"
+          "--completion-style=detailed"
+          "--fallback-style=Mozilla"
+          "--log=error"
+          "--header-insertion=never"
+          "--malloc-trim"
+          "--pch-storage=memory"
+          "--function-arg-placeholders=0"))
 
-        (setq lsp-enable-symbol-highlighting t)
-        (setq lsp-lens-enable t)
-        (setq lsp-modeline-code-actions-enable t)
+  (require 'dap-cpptools))
 
-        (setq lsp-completion-enable t)
-        (setq lsp-enable-completion-at-point t)
-
-        (setq lsp-modeline-diagnostics-enable nil)
-
-        (setq lsp-signature-auto-activate nil)
-        (setq lsp-modeline-workspace-status-enable t)
-        (setq lsp-semantic-tokens-enable t)
-        (setq lsp-progress-spinner-type 'progress-bar-filled)
-        (setq lsp-enable-file-watchers t)
-
-        ;;(setq lsp-auto-execute-action nil)
-        ;;(setq lsp-before-save-edits nil)
-        ;;(setq lsp-eldoc-enable-hover nil)
-        ;;(setq lsp-diagnostic-package :none)
-        (setq lsp-completion-provider :none)
-        ;;(setq lsp-enable-links nil)
-        ;;(setq lsp-clients-python-library-directories '("/usr/local/" "/usr/"))
-    :config
-        ;; Mark lsp-clients-clangd-args as safe to override.
-        (put 'lsp-clients-clangd-args 'safe-local-variable #'consp)
-
-        (setq lsp-use-plists t)
-
-        (setq lsp-workspace-folders-remove (list psimacs/config/home-dir))
-
-        ;(define-key lsp-mode-map (kbd "C-c l") lsp-command-map)
-
-        (setq lsp-enable-dap-auto-configure t)
-
-        (setq lsp-clangd-binary-path psimacs/config/clangd-runtime-exe)
-
-        (setq lsp-clients-clangd-executable psimacs/config/clangd-runtime-exe)
-
-        ; see https://manpages.debian.org/experimental/clangd-21/clangd-21.1.en.html
-        (setq lsp-clients-clangd-args '(
-                                        "-j=8"                             ; Number of async workers used by clangd. Background index also uses this many workers.
-                                        ;"--query-driver=/usr/bin/**/clang-*,/bin/clang,/bin/clang++,/usr/bin/gcc,/usr/bin/g++"
-                                                                           ; Comma separated list of globs for white-listing gcc-compatible drivers that are safe to execute. Drivers matching any of these globs will be used to extract system includes
-                                        "--enable-config"                  ; Read user and project configuration from YAML files. Project config is from a .clangd file in the project directory. User config is from clangd/config.yaml in the following directories: ~/.config
-                                        "--pretty"                         ; Pretty-print JSON output
-                                        "--all-scopes-completion=true"     ; If set to true, code completion will include index symbols that are not defined in the scopes visible from the code completion point.
-                                        "--background-index"               ; Index project code in the background and persist index on disk.
-                                        "--clang-tidy"                     ; Enable clang-tidy diagnostics
-                                        "--clang-tidy-checks=*"
-                                        "--completion-style=detailed"      ; Granularity of code completion suggestions: One completion item for each semantically distinct completion, with full type information
-                                        ;"--completion-style=bundled"      ; Granularity of code completion suggestions: Similar completion items (e.g. function overloads) are combined. Type information shown where possible
-                                        ;"--experimental-modules-support"  ; Experimental support for standard c++ modules
-                                        "--fallback-style=Mozilla"         ; clang-format style to apply by default when no .clang-format file is found
-                                        "--log=error"                      ; Verbosity of log messages written to stderr: error,info or verbose
-                                        ;"--header-insertion=iwyu"         ; Add #include directives when accepting code completions: Include what you use. Insert the owning header for top-level symbols, unless the header is already directly included or the symbol is forward-declared
-                                        "--header-insertion=never"         ; Add #include directives when accepting code completions: Never insert #include directives as part of code completion
-                                        ;"--header-insertion-decorators"   ; Prepend a circular dot or space before the completion label, depending on whether an include line will be inserted or not
-                                        ;"--limit-references=1000"         ; Limit the number of references returned by clangd. 0 means no limit (default=1000)
-                                        ;"--limit-results=100"             ; Limit the number of results returned by clangd. 0 means no limit (default=100)
-                                        ;"--rename-file-limit=50           ; Limit the number of files to be affected by symbol renaming. 0 means no limit (default=50)
-                                        "--malloc-trim"                    ; Trim memory periodically
-                                        "--pch-storage=memory"             ; Storing PCHs in memory increases memory usages, but may improve performance
-                                        ;"--pch-storage=disk"
-                                        "--function-arg-placeholders=0"    ; When disabled (0), completions contain only parentheses for function calls. When enabled (1), completions also contain placeholders for method parameters
-                                        ;"--ranking-model=decision_forest"
-                                        ;"--cross-file-rename"
-                                       )
-              )
-
-
-        (use-package consult-lsp
-            :bind (:map lsp-mode-map
-                ("C-M-." . consult-lsp-symbols)))
-
-        ;(require 'dap-lldb)
-        (require 'dap-cpptools)
-
-    :hook (
-            ;(c-mode      . lsp-deferred) ; . lsp)
-            ;(c++-mode    . lsp-deferred) ; . lsp)
-            ;(cmake-mode  . lsp-deferred) ; . lsp)
-
-            (lsp-mode    . lsp-enable-which-key-integration)
-
-
-            ;;(before-save . lsp-format-buffer)
-            ;;(before-save . lsp-organize-imports)
-
-            (lsp-mode . (lambda ()
-                            (set (make-local-variable 'company-backends)
-                                '(
-                                    (company-lsp
-                                     company-capf
-                                         company-keywords
-                                              company-abbrev
-                                              company-dabbrev
-                                              company-dabbrev-code
-                                              company-files
-                                              company-yasnippet
-                                    )
-                                 )))))
-)
+(use-package consult-lsp
+  :after lsp-mode
+  :bind (:map lsp-mode-map
+         ("C-M-." . consult-lsp-symbols)))
 #+end_src
 
 Study commands:
@@ -19971,16 +19924,14 @@ Package [[https://github.com/JorisE/yapfify][yapfify]] uses [[https://github.com
 ;; Configure basic python-mode
 ;;
 (use-package dap-python
-    :straight nil
-    :after dap-mode
-    :config
-        ;;
-        ;; Python specific
-        ;;
-        (setq dap-python-debugger 'debugpy)
-        (setq dap-python-executable psimacs/config/python-runtime-exe)
-    :hook (python-mode . (lambda () (require 'dap-python)))
-)
+  :straight nil
+  :init
+  (defun psimacs/dap/load-python ()
+    (require 'dap-python))
+  :hook (python-base-mode . psimacs/dap/load-python)
+  :config
+  (setq dap-python-debugger 'debugpy
+        dap-python-executable psimacs/config/python-runtime-exe))
 #+end_src
 
 *** flycheck-pycheckers                                          :noexport:
@@ -20010,15 +19961,13 @@ ToDo: Disabled because it does not work out of the box on windows.
 ;; Multiple Python checkers at once
 ;;
 (use-package flycheck-pycheckers
-    :after flycheck
-    :custom
-        ;(flycheck-pycheckers-command (concat user-emacs-directory "straight/repos/flycheck-pycheckers/bin/pycheckers.py"))
-        ;(flycheck-pycheckers-command (concat psimacs/config/site-lisp-dir "pycheckers.bat"))
-
-        (flycheck-pycheckers-checkers '(flake8 pylint mypy3 pyflakes))
-
-    :hook (flycheck-mode . flycheck-pycheckers-setup)
-)
+  :custom
+  (flycheck-pycheckers-checkers '(flake8 pylint mypy3))
+  ;; Uncomment if straight.el's build directory lacks the bin/ subfolder:
+  ;; (flycheck-pycheckers-command
+  ;;  (expand-file-name "straight/repos/flycheck-pycheckers/bin/pycheckers.py"
+  ;;                    user-emacs-directory))
+  :hook (flycheck-mode . flycheck-pycheckers-setup))
 #+end_src
 
 *** Python pyls configuration                                           :noexport:
@@ -20057,21 +20006,6 @@ This one is currently not functioning!
 )
 #+end_src
 
-*** LSP-Python-MS Mode                                           :noexport:
-
-Package [[https://github.com/emacs-lsp/lsp-python-ms][lsp-python-ms]] is a [[https://emacs-lsp.github.io/lsp-mode/][Lsp-mode]]
-client leveraging the [[https://github.com/Microsoft/python-language-server][Microsoft’s python-language-server]].
-
-#+begin_src emacs-lisp :tangle config/init-advanced-python.el :var file-description="Advanced Python setup"
-(use-package lsp-python-ms
-  ;;:after lsp-mode
-  :init (setq lsp-python-ms-auto-install-server t)
-  :hook (python-mode . (lambda ()
-                          (require 'lsp-python-ms)
-                          (lsp-deferred)))  ; lsp
-)
-#+end_src
-
 *** LSP-Pyright
 
 Package [[https://github.com/emacs-lsp/lsp-pyright][lsp-pyright]] is a [[https://emacs-lsp.github.io/lsp-mode/][Lsp-mode]]
@@ -20079,15 +20013,14 @@ client leveraging the [[https://github.com/microsoft/pyright][Pyright language s
 
 #+begin_src emacs-lisp :tangle config/init-advanced-python.el :var file-description="Advanced Python setup"
 (use-package lsp-pyright
-    ;;:after lsp-mode
-    :custom (lsp-pyright-langserver-command "basedpyright") ;; or pyright
-    :config
-        (setq lsp-pyright-python-executable-cmd psimacs/config/python-runtime-exe)
-
-    :hook (python-mode . (lambda ()
-                            (require 'lsp-pyright)
-                            (lsp-deferred)))  ; or lsp
-)
+  :custom
+  (lsp-pyright-langserver-command "basedpyright")
+  (lsp-pyright-python-executable-cmd psimacs/config/python-runtime-exe)
+  :init
+  (defun psimacs/lsp/setup-python ()
+    (require 'lsp-pyright)
+    (lsp-deferred))
+  :hook (python-base-mode . psimacs/lsp/setup-python))
 #+end_src
 
 *** elpy                                                         :noexport:
@@ -21068,23 +21001,32 @@ Package [[https://github.com/seagle0128/grip-mode][grip-mode]] provides and inst
       )
     )
 
-    ;; 2. Windows (MSYS2): Launch Edge or Chrome with --app=<URL>
-    (when (eq system-type 'windows-nt)
-      (let ((edge "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
-            (chrome "C:/Program Files/Google/Chrome/Application/chrome.exe"))
-        (setq grip-url-browser (if (file-exists-p edge) edge chrome))
-      )
-      (define-advice grip--browser (:around (orig-fn url) windows-app-window)
-        (if grip-url-browser
-          (start-process "grip-browser" nil grip-url-browser (concat "--app=" url))
-          (funcall orig-fn url))
-      )
-    )
+    (cond
+       ((eq system-type 'windows-nt)
+        (let ((edge "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+              (chrome "C:/Program Files/Google/Chrome/Application/chrome.exe"))
+          (setq grip-url-browser (if (file-exists-p edge) edge chrome))))
+       ((eq system-type 'gnu/linux)
+        (setq grip-url-browser (or
+                                (executable-find "google-chrome")
+                                (executable-find "chromium-browser")
+                                (executable-find "chromium")
+                                (executable-find "firefox")
+                               ))))
+
+    (define-advice grip--browser (:around (orig-fn url) windows-app-window)
+      (if grip-url-browser
+          (let* ((browser-name (downcase (file-name-base grip-url-browser)))
+                 (arg (if (string-match-p "chrome\\|chromium\\|msedge" browser-name)
+                          (concat "--app=" url)
+                        url)))
+            (start-process "grip-browser" nil grip-url-browser arg))
+        (funcall orig-fn url)))
 
   :custom
-    (grip-command 'go-grip)     ;; Explicitly use go-grip (no GitHub API needed)
-    (grip-preview-in-webkit t)  ;; Uses built-in WebKit on Linux; ignored on Windows
-    (grip-real-time-refresh t)  ;; Refresh on save (set to t for live typing updates)
+    (grip-command 'go-grip)       ;; Explicitly use go-grip (no GitHub API needed)
+    (grip-preview-in-webkit nil)  ;; Uses built-in WebKit on Linux; ignored on Windows
+    (grip-real-time-refresh t)    ;; Refresh on save (set to t for live typing updates)
 )
 #+end_src
 
@@ -21293,9 +21235,6 @@ on my Windows OS setup.
 (use-package tex
     :straight auctex
     :defer t
-;(use-package tex-site
-;    :straight (auctex :host github :repo "hatlafax/auctex")
-;     ;:straight auctex
     :mode ("\\.tex\\'" . latex-mode)
     :commands (
                 TeX-revert-document-buffer

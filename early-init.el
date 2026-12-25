@@ -280,50 +280,34 @@ It is the fraction of the current heap size.")
 (if (and (featurep 'native-compile)
          (fboundp 'native-comp-available-p)
          (native-comp-available-p))
-
     (progn
-        (message "Native compilation is active!")
+      (message "Native compilation is active!")
 
-        ;; Activate `native-compile'
+      (let ((deny-list '("\\(?:[/\\\\]\\.dir-locals\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\]modus-vivendi-theme\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\][^/\\\\]+-loaddefs\\.el\\(?:\\.gz\\)?$\\)"
+                         "\\(?:[/\\\\][^/\\\\]+-autoloads\\.el\\(?:\\.gz\\)?$\\)"
+                         ".*org-element.*")))
         (setq native-comp-jit-compilation              t
               native-comp-async-report-warnings-errors 'silent
               native-comp-async-query-on-exit          t
-              native-comp-deferred-compilation         native-comp-jit-compilation ; Obsolete since Emacs 29.1
               native-comp-warning-on-missing-source    nil
-              native-comp-jit-compilation-deny-list   '(".*org-element.*")
-              package-native-compile                   t
+              native-comp-jit-compilation-deny-list    deny-list
+              package-native-compile                   t)
 
-              ;; Show buffer when there is a warning.
-              ;; (NOT RECOMMENDED, except during development).
-              ;compile-angel-verbose                     t
-              ;compile-angel-byte-compile-report-issues  t
-              ;warning-minimum-level                     :warning
-              ;byte-compile-verbose                      t
-              ;byte-compile-warnings                     t
-              ;native-comp-async-report-warnings-errors  t
-              ;native-comp-warning-on-missing-source     t
-        )
-
-        (let ((deny-list '("\\(?:[/\\\\]\\.dir-locals\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\]modus-vivendi-theme\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\][^/\\\\]+-loaddefs\\.el\\(?:\\.gz\\)?$\\)"
-                           "\\(?:[/\\\\][^/\\\\]+-autoloads\\.el\\(?:\\.gz\\)?$\\)"
-                           ".*org-element.*"
-                )))
-          (setq native-comp-jit-compilation-deny-list deny-list)
-          ;; Deprecated
-          (with-no-warnings
-            (setq native-comp-deferred-compilation-deny-list deny-list)
-            (setq comp-deferred-compilation-deny-list deny-list)))
-    )
+        ;; Legacy aliases for Emacs < 29.1
+        (with-no-warnings
+          (setq native-comp-deferred-compilation           t
+                native-comp-deferred-compilation-deny-list deny-list
+                comp-deferred-compilation-deny-list        deny-list))))
 
   ;; Deactivate the `native-compile' feature if it is not available
   (setq features (delq 'native-compile features)))
 
 ;;
-;; Don't store eln files in ~/.emacs.d/eln-cache
+;; Redirect eln-cache away from default user-emacs-directory
 ;;
-(when (boundp 'native-comp-eln-load-path)
+(when (fboundp 'startup-redirect-eln-cache)
   (startup-redirect-eln-cache psimacs/config/native-comp-dir))
 
 (setq custom-theme-directory psimacs/config/custom-themes-dir)
@@ -364,67 +348,54 @@ It is the fraction of the current heap size.")
 ;(set-face-background 'default "#2B2320" nil) ; the kaolin-valley-dark theme background color
 (set-face-background 'default "#1a1a1a" nil) ; the nimbus theme background color
 
+;;
+;; Startup screen & UI noise suppression (applies to both GUI and daemon)
+;;
+
+;;
+;; Premature redisplays can substantially affect startup times and produce
+;; ugly flashes of unstyled Emacs.
+;;
+(setq inhibit-startup-screen            t
+      inhibit-startup-message           t
+      inhibit-startup-echo-area-message user-login-name
+      initial-buffer-choice             nil
+      inhibit-startup-buffer-menu       t
+      inhibit-x-resources               t)
+
+(advice-add #'display-startup-echo-area-message :override #'ignore)
+(advice-add #'display-startup-screen :override #'ignore)
+
+;;
+;; Disable bidirectional text scanning for a modest performance boost
+;;
+(setq-default bidi-display-reordering  'left-to-right
+              bidi-paragraph-direction 'left-to-right)
+(setq bidi-inhibit-bpa t)
+
+;;
+;; Suppress premature redisplays in non-daemon interactive sessions
+;;
 (unless (or (daemonp) noninteractive)
-    ;;
-    ;; Premature redisplays can substantially affect startup times and produce
-    ;; ugly flashes of unstyled Emacs.
-    ;;
-    (setq inhibit-startup-screen            t
-          inhibit-startup-message           t
-          inhibit-startup-echo-area-message user-login-name
-          inhibit-redisplay                 t
-          inhibit-message                   t
-          initial-buffer-choice             nil
-          inhibit-startup-buffer-menu       t
-          inhibit-x-resources               t
-    )
+  (setq inhibit-redisplay t
+        inhibit-message   t)
 
-    ;;
-    ;; Disable bidirectional text scanning for a modest performance boost.
-    ;;
-    (setq-default bidi-display-reordering  'left-to-right
-                  bidi-paragraph-direction 'left-to-right)
+  (defun psimacs/early-init/restore-redisplay (&rest _)
+    (setq inhibit-redisplay nil
+          inhibit-message   nil)
+    (redisplay))
 
-    ;;
-    ;; Give up some bidirectional functionality for slightly faster re-display.
-    ;;
-    (setq bidi-inhibit-bpa t)
+  ;; Restore redisplay on after-init-hook as well as window-setup-hook so
+  ;; errors or prompts at the end of init never leave Emacs frozen/blank.
+  (add-hook 'after-init-hook #'psimacs/early-init/restore-redisplay)
+  (add-hook 'window-setup-hook #'psimacs/early-init/restore-redisplay)
 
-    ;;
-    ;; Remove "For information about GNU Emacs..." message at startup
-    ;;
-    (advice-add #'display-startup-echo-area-message :override #'ignore)
+  ;; Silence `load-file' messages during site-file loading
+  (define-advice load-file (:override (file) silence)
+    (load file nil 'nomessage))
 
-    ;;
-    ;; Suppress the vanilla startup screen completely. We've disabled it with
-    ;; `inhibit-startup-screen', but it would still initialize anyway.
-    ;;
-    (advice-add #'display-startup-screen :override #'ignore)
-
-    (add-hook 'window-setup-hook
-        (lambda ()
-            (setq inhibit-redisplay nil
-                  inhibit-message nil)
-            (redisplay)
-        )
-    )
-
-    ;;
-    ;; Site files tend to use `load-file', which emits "Loading X..." messages in
-    ;; the echo area, which in turn triggers a redisplay. Redisplays can have a
-    ;; substantial effect on startup times and in this case happens so early that
-    ;; Emacs may flash white while starting up.
-    ;;
-    (define-advice load-file (:override (file) silence)
-        (load file nil 'nomessage))
-
-    ;;
-    ;; Undo our `load-file' advice above, to limit the scope of any edge cases it
-    ;; may introduce down the road.
-    ;;
-    (define-advice startup--load-user-init-file (:before (&rest _) init-emacs)
-        (advice-remove #'load-file #'load-file@silence))
-)
+  (define-advice startup--load-user-init-file (:before (&rest _) init-emacs)
+    (advice-remove #'load-file #'load-file@silence)))
 
 ;;
 ;; Prevent flashing of unstyled modeline at startup
@@ -439,89 +410,74 @@ It is the fraction of the current heap size.")
 ;;
 ;; Beautify Emacs
 ;;
-;;
-;; Faster to disable these here (before they've been initialized)
-;;
-(setq default-frame-alist '(;;(fullscreen . maximized)
+;; Prevent UI chrome from initializing at all (faster startup + applies to daemon frames)
+(setq default-frame-alist
+      (nconc '((vertical-scroll-bars   . nil)
+               (horizontal-scroll-bars . nil)
+               (menu-bar-lines         . 0)
+               (tool-bar-lines         . 0)
+               ;; Prevent white flash before theme loads
+               (background-color        . "#000000")
+               (foreground-color        . "#ffffff")
+               (ns-appearance           . dark)
+               (ns-transparent-titlebar . t))
+             default-frame-alist))
 
-                            ;; You can turn off scroll bars by uncommenting these lines:
-                            (vertical-scroll-bars . nil)
-                            (horizontal-scroll-bars . nil)
-
-                            ;; Setting the face in here prevents flashes of
-                            ;; color as the theme gets activated
-                            (background-color . "#000000")
-                            (foreground-color . "#ffffff")
-                            (ns-appearance . dark)
-                            (ns-transparent-titlebar . t)))
-
-
+;; Suppress modeline during startup (ensure your modeline package re-enables it in init.el)
 (setq-default mode-line-format nil)
-
-(menu-bar-mode -1)
-(tool-bar-mode -1)
-(scroll-bar-mode -1)
-(horizontal-scroll-bar-mode -1)
 
 ;;
 ;; After initialization set the garbage collection threshold to a reasonable value.
 ;;
-(add-hook 'after-init-hook
-          `(lambda ()
-            (setq gc-cons-threshold  psimacs/config/gc-cons-threshold
-                  gc-cons-percentage psimacs/config/gc-cons-percentage)
-            (garbage-collect)
-                  ) t)
+(defun psimacs/early-init/restore-gc ()
+  "Restore normal GC thresholds after startup."
+  (setq gc-cons-threshold  (or psimacs/config/gc-cons-threshold (* 16 1024 1024))
+        gc-cons-percentage (or psimacs/config/gc-cons-percentage 0.1))
+  (run-with-idle-timer 1 nil #'garbage-collect))
+
+;; this is done by gcmc later in setup
+;(add-hook 'after-init-hook #'psimacs/early-init/restore-gc t)
 
 ;;
-;; Suppress file handlers operations at startup
+;; Suppress file handler operations at startup
 ;;
-(unless (daemonp)
-  ;; `file-name-handler-alist' is consulted on each call to `require' and `load'
-  (let ((old-value (default-toplevel-value 'file-name-handler-alist)))
-    (set-default-toplevel-value
-     'file-name-handler-alist
-     ;; Determine the state of bundled libraries using calc-loaddefs.el.
-     ;; If compressed, retain the gzip handler in `file-name-handler-alist`.
-     ;; If compiled or neither, omit the gzip handler during startup for
-     ;; improved startup and package load time.
-     (if (eval-when-compile
-           (locate-file-internal "calc-loaddefs.el" load-path))
-         nil
-       (list (rassq 'jka-compr-handler old-value))))
-    ;; Ensure the new value persists through any current let-binding.
-    (set-default-toplevel-value 'file-name-handler-alist
-                                file-name-handler-alist)
+(unless noninteractive
+  (let* ((old-value (default-toplevel-value 'file-name-handler-alist))
+         (new-value (if (eval-when-compile
+                          (locate-file-internal "calc-loaddefs.el" load-path))
+                        nil
+                      (when-let ((handler (rassq 'jka-compr-handler old-value)))
+                        (list handler)))))
+    (set-default-toplevel-value 'file-name-handler-alist new-value)
+    (setq file-name-handler-alist new-value)
 
-    ;;
-    ;; After initialization reset the file-name-handler-alist
-    ;;
     (add-hook 'emacs-startup-hook
               (lambda ()
                 "Recover file name handlers."
-                (set-default-toplevel-value
-                 'file-name-handler-alist
-                 ;; Merge instead of overwrite to preserve any changes made
-                 ;; since startup.
-                 (delete-dups (append file-name-handler-alist old-value))))
-              101))
-)
+                (let ((restored (delete-dups (append file-name-handler-alist old-value))))
+                  (set-default-toplevel-value 'file-name-handler-alist restored)
+                  (setq file-name-handler-alist restored)))
+              101)))
 
 ;;
 ;; Suppressing ad-handle-definition warnings
 ;;
 (setq ad-redefinition-action 'accept)
 
-(setq debug-on-error  t                 ; That will open the debugger when the error is raised.
-      message-log-max t                 ; Specifies how many lines to keep in the *Messages* buffer.
-                                        ; The value t means there is no limit on how many lines to keep.
-)
+(setq debug-on-error  t   ; Open debugger if an error occurs during startup
+      message-log-max t)  ; Keep unlimited messages during startup
+
+;; Ensure the debugger is always visible even if inhibit-redisplay was enabled
+(add-hook 'debugger-mode-hook
+          (lambda ()
+            (setq inhibit-redisplay nil
+                  inhibit-message   nil)))
 
 (add-hook 'emacs-startup-hook
           (lambda ()
             (setq debug-on-error nil
-                  eval-expression-debug-on-error nil)
-            ))
+                  eval-expression-debug-on-error nil
+                  message-log-max 10000)))
 
 ;;
 ;; Preamble support
@@ -686,7 +642,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
          (found-files-alist ())
          (found-load-dir-alist ()))
     (with-temp-buffer (insert-file-contents orgfile)
-                      (require 'map) ;; needed for map-put
+                      (require 'map)
                       (require 'subr-x)
 
                       (goto-char (point-min))
@@ -737,8 +693,8 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                                       "(add-to-list 'load-path (concat user-emacs-directory \"%s\"))\n\n"
                                                       relative-dir))
                                           (add-to-list 'body-list line)
-                                          (map-put found-load-dir-alist dst-dir t)
-                                          )
+                                          (setf (map-elt found-load-dir-alist dst-dir) t)
+                                        )
 
                                         (let ((description " "))
                                           (when (string-match
@@ -769,7 +725,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                                             (write-region (point-min)
                                                                           (point-max) dst-file t))
                                           )
-                                        (map-put found-files-alist dst-file t)
+                                        (setf (map-elt found-files-alist dst-file) t)
                                         )
                                       (with-temp-buffer (insert body)
                                                         (insert "\n")
