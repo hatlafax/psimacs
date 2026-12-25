@@ -1,15 +1,11 @@
-;;; early-init.el --- Early initialization -*- coding: utf-8; lexical-binding: t -*-
-;;; Commentary:
+;;; early-init.el --- -*- coding: utf-8; lexical-binding: t; -*-
 ;;
-;; Don't edit this file, edit init.org instead ...
+;; Copyright (C) 2020-2027 Johannes Brunen (hatlafax)
 ;;
-
-;; Copyright (C) 2020-2025 Johannes Brunen (hatlafax)
-
 ;; Author:  Johannes Brunen <hatlafax@gmx.de>
 ;; URL:     https://github.com/hatlafax/psimacs
 ;; License: GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007
-
+;;
 ;; This file is not part of GNU Emacs.
 ;;
 ;; This program is free software; you can redistribute it and/or
@@ -26,14 +22,6 @@
 ;; the Free Software Foundation, Inc., 51 Franklin Street, Fifth
 ;; Floor, Boston, MA 02110-1301, USA.
 ;;
-;;; Code:
-
-;;; Commentary:
-;;
-;; Emacs 27 introduces early-init.el, which is run before init.el,
-;; before package and UI initialization happens.
-;;
-
 ;;; Code:
 
 ;;
@@ -54,15 +42,16 @@
 ;;
 ;; Verbose message output
 ;;
-(defconst psimacs/config/verbose t)
+(defconst psimacs/config/verbose t
+  "If non-nil, print informational messages during startup.")
 
 ;;
 ;; Handling of user early- and init.el files.
 ;;
-(defconst psimacs/config/load-pre-early-init  t "It true, load `user-pre-early-init.el`.")
-(defconst psimacs/config/load-post-early-init t "It true, load `user-post-early-init.el`.")
-(defconst psimacs/config/load-pre-init        t "It true, load `user-load `pre-init.el`.")
-(defconst psimacs/config/load-post-init       t "It true, load `user-post-init.el`.")
+(defconst psimacs/config/load-pre-early-init  t "If non-nil, load `user-pre-early-init.el'.")
+(defconst psimacs/config/load-post-early-init t "If non-nil, load `user-post-early-init.el'.")
+(defconst psimacs/config/load-pre-init        t "If non-nil, load `user-pre-init.el'.")
+(defconst psimacs/config/load-post-init       t "If non-nil, load `user-post-init.el'.")
 
 ;;
 ;; Start up timing
@@ -77,10 +66,10 @@
   "Collects the result of the timing measurements.")
 
 (defun psimacs/config/load-feature-timing (feature)
-  "Prints the load time of the FEATURE.
+  "Record the load time of FEATURE.
 
-This function prints the time since beginning of the startup procedure and
-also the time since it is was called the last time."
+Store the time since the beginning of the startup procedure and the
+time since the last call in `psimacs/config/startup-timing-result'."
     (when psimacs/config/startup-timing
         (let* ((ct  (current-time) )
                (msg (format "It took %s and %s from startup to load feature %s."
@@ -103,17 +92,8 @@ also the time since it is was called the last time."
 This flag allows to only use the `init-*.el' files of the framework.")
 
 (defconst psimacs/config/tangle-early-init-file t
-  "If this flag is t the `early-init.el' file is generated at startup.
-If nil, only the `early-init.el' file is omitted from the code generation process.")
-
-;;
-;; Synchronization procedure constants.
-;;
-(defconst psimacs/config/synchronize-at-startup nil
-  "If this flag is t the `early-init.el' file synchronizes the configuration with Dropbox.
-
-The local configuration can be synchronized with a mirror configuration on Dropbox.
-This allows sharing of a single configuration on multiple machines.")
+  "If non-nil, generate `early-init.el' at startup.
+If nil, only the `early-init.el' file is omitted from code generation.")
 
 ;;
 ;; Inhibit the byte compilation of the config folder
@@ -122,10 +102,10 @@ This allows sharing of a single configuration on multiple machines.")
   "If set to true, config directory will not be byte-compiled.")
 
 (defvar psimacs/config/byte-compile-config-folder nil
-  "If true, config directory will be byte-compiled after initialization.
+  "If non-nil, byte-compile the config directory after initialization.
 
-This variable is set during the configuration process. If you would like
-to inhibit byte compilation use the constant `psimacs/config/inhibit-byte-compile-config-folder'.
+This variable is set during the configuration process.  To inhibit byte
+compilation use `psimacs/config/inhibit-byte-compile-config-folder'.
 
 Do not change it here!!!")
 
@@ -160,64 +140,10 @@ Do not change it here!!!")
 (defconst 512GB (* 512 1GB))
 
 ;;
-;; Primary Psimacs file and directory constants use for tangling and synchronization
+;; Primary Psimacs file and directory constants use for tangling.
 ;;
 (defconst psimacs/config/main-org-file-name "init.org"
   "The psimacs initialization file.")
-
-(defconst psimacs/config/main-html-file-name "init.html"
-  "The psimacs htmlized initialization file.")
-
-(defconst psimacs/config/keybindings-html-file-name "keybindings.html"
-  "The psimacs htmlized keybindings file.")
-
-(defconst psimacs/config/keybindings-org-file-name "keybindings.org"
-  "The psimacs org keybindings file.")
-
-(defconst psimacs/config/sorted-keybindings-html-file-name "sortedKeyBindings.html"
-  "The psimacs htmlized sorted keybindings file.")
-
-(defconst psimacs/config/sorted-keybindings-org-file-name "sortedKeyBindings.org"
-  "The psimacs org sorted keybindings file.")
-
-(defconst psimacs/config/icon-file-name "psi.ico"
-  "The psimacs icon file.")
-
-(defconst psimacs/config/icon-cli-file-name "psi-cli.ico"
-  "The psimacs client icon file.")
-
-(defconst psimacs/config/license-file-name "LICENSE"
-  "The psimacs license file.")
-
-(defconst psimacs/config/readme-file-name "Readme.org"
-  "The psimacs readme file.")
-
-(defconst psimacs/config/git-ignore-file-name ".gitignore"
-  "The psimacs gitignore file.")
-
-(defconst psimacs/config/custom-file-name "custom.el"
-  "The psimacs custom elips file.")
-
-(defconst psimacs/config/content-folder "content"
-  "The psimacs top level content directory.")
-
-(defconst psimacs/config/assets-folder "assets"
-  "The psimacs assets directory.")
-
-(defconst psimacs/config/private-folder "private"
-  "The psimacs private directory.")
-
-(defconst psimacs/config/site-lisp-folder "site-lisp"
-  "The psimacs site-lisp directory.")
-
-(defconst psimacs/config/docs-folder "docs"
-  "The psimacs docs directory.")
-
-(defconst psimacs/config/work-lisp-folder "work-lisp"
-  "The psimacs work-lisp directory.")
-
-(defconst psimacs/config/straight-version-folder "straight/versions"
-  "The psimacs straight versions directory.")
 
 (defconst psimacs/config/config-folder "config"
   "The psimacs config directory.")
@@ -234,13 +160,14 @@ Do not change it here!!!")
   (expand-file-name (file-name-as-directory (concat (file-name-as-directory psimacs/config/session-dir) "themes")))
   "The psimacs custom themes directory.")
 
-(defconst psimacs/config/copyright/year       "2020-2025")
-(defconst psimacs/config/copyright/author     "Johannes Brunen")
-(defconst psimacs/config/copyright/pseudonyme "hatlafax")
-(defconst psimacs/config/copyright/email      "hatlafax@gmx.de")
-(defconst psimacs/config/copyright/url        "https://github.com/hatlafax/psimacs")
-(defconst psimacs/config/copyright/license    "GNU GENERAL PUBLIC LICENSE")
-(defconst psimacs/config/copyright/version    "Version 3, 29 June 2007")
+;; Copyright data used by the preamble generator of the tangle step.
+(defconst psimacs/config/copyright/year       "2020-2027" "Copyright years.")
+(defconst psimacs/config/copyright/author     "Johannes Brunen" "Copyright author.")
+(defconst psimacs/config/copyright/pseudonyme "hatlafax" "Author pseudonym.")
+(defconst psimacs/config/copyright/email      "hatlafax@gmx.de" "Author email.")
+(defconst psimacs/config/copyright/url        "https://github.com/hatlafax/psimacs" "Project URL.")
+(defconst psimacs/config/copyright/license    "GNU GENERAL PUBLIC LICENSE" "License name.")
+(defconst psimacs/config/copyright/version    "Version 3, 29 June 2007" "License version.")
 
 ;;
 ;; Psimacs default garbage collection parameters
@@ -270,8 +197,18 @@ It is the fraction of the current heap size.")
 (when psimacs/config/load-pre-early-init
     (load (concat (file-name-as-directory user-emacs-directory) "user-pre-early-init") 'noerror 'nomessage))
 
+;; Variables of packages that are not loaded yet at this point.
+(defvar native-comp-async-report-warnings-errors)
+(defvar native-comp-async-query-on-exit)
+(defvar native-comp-warning-on-missing-source)
+(defvar native-comp-jit-compilation-deny-list)
+(defvar package-quickstart)
+
 ;;
 ;; Byte and native compilation
+;;
+;; Plain `setq' is used on purpose: loading `cus-edit' machinery for `setopt'
+;; this early only costs startup time, and these are not :set-sensitive.
 ;;
 (setq byte-compile-warnings '(not obsolete docstrings))
 (setq byte-compile-verbose nil)
@@ -281,8 +218,11 @@ It is the fraction of the current heap size.")
          (fboundp 'native-comp-available-p)
          (native-comp-available-p))
     (progn
-      (message "Native compilation is active!")
+      (when psimacs/config/verbose
+        (message "Native compilation is active!"))
 
+      ;; Never JIT-compile these; the regexps accept both `/' and `\' so they
+      ;; work for native Windows and MSYS2 path styles.
       (let ((deny-list '("\\(?:[/\\\\]\\.dir-locals\\.el\\(?:\\.gz\\)?$\\)"
                          "\\(?:[/\\\\]modus-vivendi-theme\\.el\\(?:\\.gz\\)?$\\)"
                          "\\(?:[/\\\\][^/\\\\]+-loaddefs\\.el\\(?:\\.gz\\)?$\\)"
@@ -292,14 +232,7 @@ It is the fraction of the current heap size.")
               native-comp-async-report-warnings-errors 'silent
               native-comp-async-query-on-exit          t
               native-comp-warning-on-missing-source    nil
-              native-comp-jit-compilation-deny-list    deny-list
-              package-native-compile                   t)
-
-        ;; Legacy aliases for Emacs < 29.1
-        (with-no-warnings
-          (setq native-comp-deferred-compilation           t
-                native-comp-deferred-compilation-deny-list deny-list
-                comp-deferred-compilation-deny-list        deny-list))))
+              native-comp-jit-compilation-deny-list    deny-list)))
 
   ;; Deactivate the `native-compile' feature if it is not available
   (setq features (delq 'native-compile features)))
@@ -313,20 +246,19 @@ It is the fraction of the current heap size.")
 (setq custom-theme-directory psimacs/config/custom-themes-dir)
 
 ;;
-;; Use lexical binding instead of dynamic binding.
+;; Use lexical binding as the default for buffers without a cookie.
 ;;
 (setq-default lexical-binding t)
 
 ;;
-;; Inhibit the package manager at all
+;; Inhibit the package manager at all (straight.el is used instead)
 ;;
 (setq package-enable-at-startup nil
       package-quickstart        nil)
 
 ;;
-;; In noninteractive sessions, prioritize non-byte-compiled source files to
-;; prevent the use of stale byte-code. Otherwise, it saves us a little IO time
-;; to skip the mtime checks on every *.elc file.
+;; Prefer newer source over possibly stale byte-code, because the tangled
+;; config files are not byte-compiled.
 ;;
 (setq load-prefer-newer t)
 
@@ -346,7 +278,20 @@ It is the fraction of the current heap size.")
 ;(set-face-foreground 'default "#bbc2cf" nil) ; the doom-one theme forground color
 ;(set-face-background 'default "#282c34" nil) ; the doom-one theme background color
 ;(set-face-background 'default "#2B2320" nil) ; the kaolin-valley-dark theme background color
-(set-face-background 'default "#1a1a1a" nil) ; the nimbus theme background color
+;(set-face-background 'default "#2B2320" nil) ; the kaolin-valley-dark theme background color
+;(set-face-background 'default "#1a1a1a" nil) ; the nimbus theme background color
+
+;; Single source of truth for the startup colors; they equal the `bg-main'
+;; and `fg-main' of `ef-symbiosis' (loaded later) so the theme switch is
+;; flicker-free.  Update them if the default theme changes.
+(defconst psimacs/config/startup-background "#130911"
+  "Startup background color, identical to the `ef-symbiosis' `bg-main'.")
+
+(defconst psimacs/config/startup-foreground "#d0d0d0"
+  "Startup foreground color, identical to the `ef-symbiosis' `fg-main'.")
+
+(set-face-background 'default psimacs/config/startup-background nil)
+(set-face-foreground 'default psimacs/config/startup-foreground nil)
 
 ;;
 ;; Startup screen & UI noise suppression (applies to both GUI and daemon)
@@ -376,14 +321,19 @@ It is the fraction of the current heap size.")
 ;;
 ;; Suppress premature redisplays in non-daemon interactive sessions
 ;;
+;; Advice names generated by `define-advice' below.
+(declare-function load-file@silence "early-init")
+(declare-function startup--load-user-init-file@init-emacs "early-init")
+
+(defun psimacs/early-init/restore-redisplay (&rest _)
+  "Re-enable redisplay and messages after the startup suppression."
+  (setq inhibit-redisplay nil
+        inhibit-message   nil)
+  (redisplay))
+
 (unless (or (daemonp) noninteractive)
   (setq inhibit-redisplay t
         inhibit-message   t)
-
-  (defun psimacs/early-init/restore-redisplay (&rest _)
-    (setq inhibit-redisplay nil
-          inhibit-message   nil)
-    (redisplay))
 
   ;; Restore redisplay on after-init-hook as well as window-setup-hook so
   ;; errors or prompts at the end of init never leave Emacs frozen/blank.
@@ -394,13 +344,26 @@ It is the fraction of the current heap size.")
   (define-advice load-file (:override (file) silence)
     (load file nil 'nomessage))
 
+  ;; Drop the silencing advice right before the user init file is loaded.
   (define-advice startup--load-user-init-file (:before (&rest _) init-emacs)
     (advice-remove #'load-file #'load-file@silence)))
 
 ;;
-;; Prevent flashing of unstyled modeline at startup
+;; Prevent flashing of unstyled modeline at startup.  The original value is
+;; saved and restored after startup if no modeline package has set one, so a
+;; failing init never leaves Emacs without a modeline.
 ;;
+(put 'mode-line-format 'psimacs-initial-value
+     (default-toplevel-value 'mode-line-format))
 (setq-default mode-line-format nil)
+
+(defun psimacs/early-init/restore-mode-line ()
+  "Restore the default `mode-line-format' unless one was set during init."
+  (unless (default-value 'mode-line-format)
+    (setq-default mode-line-format
+                  (get 'mode-line-format 'psimacs-initial-value))))
+
+(add-hook 'emacs-startup-hook #'psimacs/early-init/restore-mode-line 99)
 
 ;;
 ;; Don't pass case-insensitive to `auto-mode-alist'
@@ -410,21 +373,19 @@ It is the fraction of the current heap size.")
 ;;
 ;; Beautify Emacs
 ;;
-;; Prevent UI chrome from initializing at all (faster startup + applies to daemon frames)
+;; Prevent UI chrome from initializing at all (faster startup + applies to
+;; daemon frames). The backquoted list is fresh, so `append' is safe.
 (setq default-frame-alist
-      (nconc '((vertical-scroll-bars   . nil)
-               (horizontal-scroll-bars . nil)
-               (menu-bar-lines         . 0)
-               (tool-bar-lines         . 0)
-               ;; Prevent white flash before theme loads
-               (background-color        . "#000000")
-               (foreground-color        . "#ffffff")
-               (ns-appearance           . dark)
-               (ns-transparent-titlebar . t))
-             default-frame-alist))
-
-;; Suppress modeline during startup (ensure your modeline package re-enables it in init.el)
-(setq-default mode-line-format nil)
+      (append `((vertical-scroll-bars   . nil)
+                (horizontal-scroll-bars  . nil)
+                (menu-bar-lines          . 0)
+                (tool-bar-lines          . 0)
+                ;; Prevent white flash before theme loads
+                (background-color        . ,psimacs/config/startup-background)
+                (foreground-color        . ,psimacs/config/startup-foreground)
+                (ns-appearance           . dark)
+                (ns-transparent-titlebar . t))
+              default-frame-alist))
 
 ;;
 ;; After initialization set the garbage collection threshold to a reasonable value.
@@ -441,23 +402,25 @@ It is the fraction of the current heap size.")
 ;;
 ;; Suppress file handler operations at startup
 ;;
+(defun psimacs/early-init/restore-file-name-handlers ()
+  "Recover file name handlers suppressed during startup."
+  (let ((restored (delete-dups
+                   (append file-name-handler-alist
+                           (get 'file-name-handler-alist 'psimacs-initial-value)))))
+    (set-default-toplevel-value 'file-name-handler-alist restored)
+    (setq file-name-handler-alist restored)))
+
 (unless noninteractive
   (let* ((old-value (default-toplevel-value 'file-name-handler-alist))
          (new-value (if (eval-when-compile
                           (locate-file-internal "calc-loaddefs.el" load-path))
                         nil
-                      (when-let ((handler (rassq 'jka-compr-handler old-value)))
+                      (when-let* ((handler (rassq 'jka-compr-handler old-value)))
                         (list handler)))))
+    (put 'file-name-handler-alist 'psimacs-initial-value old-value)
     (set-default-toplevel-value 'file-name-handler-alist new-value)
     (setq file-name-handler-alist new-value)
-
-    (add-hook 'emacs-startup-hook
-              (lambda ()
-                "Recover file name handlers."
-                (let ((restored (delete-dups (append file-name-handler-alist old-value))))
-                  (set-default-toplevel-value 'file-name-handler-alist restored)
-                  (setq file-name-handler-alist restored)))
-              101)))
+    (add-hook 'emacs-startup-hook #'psimacs/early-init/restore-file-name-handlers 101)))
 
 ;;
 ;; Suppressing ad-handle-definition warnings
@@ -467,17 +430,20 @@ It is the fraction of the current heap size.")
 (setq debug-on-error  t   ; Open debugger if an error occurs during startup
       message-log-max t)  ; Keep unlimited messages during startup
 
-;; Ensure the debugger is always visible even if inhibit-redisplay was enabled
-(add-hook 'debugger-mode-hook
-          (lambda ()
-            (setq inhibit-redisplay nil
-                  inhibit-message   nil)))
+(defun psimacs/early-init/debugger-visible ()
+  "Make sure the debugger is visible even if redisplay was inhibited."
+  (setq inhibit-redisplay nil
+        inhibit-message   nil))
 
-(add-hook 'emacs-startup-hook
-          (lambda ()
-            (setq debug-on-error nil
-                  eval-expression-debug-on-error nil
-                  message-log-max 10000)))
+(add-hook 'debugger-mode-hook #'psimacs/early-init/debugger-visible)
+
+(defun psimacs/early-init/end-debug ()
+  "Turn off the startup-only debugging settings."
+  (setq debug-on-error nil
+        eval-expression-debug-on-error nil
+        message-log-max 10000))
+
+(add-hook 'emacs-startup-hook #'psimacs/early-init/end-debug)
 
 ;;
 ;; Preamble support
@@ -488,17 +454,13 @@ FILE        : el file that get generated
 ORG-FILE    : org mode file that is prints
 DESCRIPTION : short description text"
   (let (
-        (preamble (concat (format ";;; %s ---%s-*- coding: utf-8; lexical-binding: t -*-\n" (file-name-nondirectory file) description)
-                                  ";;; Commentary:\n"
+        (preamble (concat (format ";;; %s ---%s-*- coding: utf-8; lexical-binding: t; -*-\n" (file-name-nondirectory file) description)
                                   ";;\n"
-                          (format ";; Don't edit this file, edit %s instead ...\n" (file-name-nondirectory org-file))
-                                  ";;\n"
-                                  "\n"
                           (format ";; Copyright (C) %s %s (%s)\n"
                                   psimacs/config/copyright/year
                                   psimacs/config/copyright/author
                                   psimacs/config/copyright/pseudonyme)
-                                  "\n"
+                                  ";;\n"
                           (format ";; Author:  %s <%s>\n"
                                   psimacs/config/copyright/author
                                   psimacs/config/copyright/email)
@@ -506,7 +468,7 @@ DESCRIPTION : short description text"
                           (format ";; License: %s %s\n"
                                   psimacs/config/copyright/license
                                   psimacs/config/copyright/version)
-                                  "\n"
+                                  ";;\n"
                                   ";; This file is not part of GNU Emacs.\n"
                                   ";;\n"
                                   ";; This program is free software; you can redistribute it and/or\n"
@@ -541,14 +503,12 @@ DESCRIPTION : short description text"
 )
 
 (defun psimacs/config/tangle-section-canceled ()
-  "Return t if the current section header is \\='CANCELED\\=' or \\='DISABLED\\=' \\=':noexport:\\=', else nil.
+  "Return non-nil if the current Org section is canceled.
 
-Section headers starts with \\='*\\=', \\='**\\=', etc, e.g.:
-
-\\='** CANCELED Some section header text\\='
-
-This function searches the header tree up to the root. The current header is
-regarded \\='CANCELED\\=' if he or any of its parent headers is regarded \\='CANCELED\\='."
+A section is canceled if its header, or any parent header, starts with
+CANCELED or DISABLED, or carries the :noexport: tag.  Headers look like
+\"** CANCELED Some section header text\".  Search the header tree up to
+the root."
     ;;(save-excursion (if (re-search-backward "^\\*+\\s-+\\(.*?\\)?\\s-*$" nil t)
     ;;                   (or (string-prefix-p "CANCELED" (match-string 1) t)
     ;;                       (string-prefix-p "DISABLED" (match-string 1) t)
@@ -601,32 +561,23 @@ regarded \\='CANCELED\\=' if he or any of its parent headers is regarded \\='CAN
     )
 )
 
+(eval-when-compile (require 'map))
+
 (defun psimacs/config/tangle-config-org (orgfile elfile)
-  "This function will write all source blocks from \\='file.org\\=' into \\='file.el\\=' that are ...
+  "Tangle the source blocks of ORGFILE into ELFILE and `config/*.el'.
 
-- not marked as :tangle no
-- have a source-code of =emacs-lisp=
-- doesn't have the todo-markers CANCELED or DISABLED
-- doesn't be tagged by :noexport:
+Write all emacs-lisp source blocks that are
+- not marked as :tangle no,
+- not below a CANCELED or DISABLED header,
+- not tagged :noexport:.
 
-ORGFILE - input file
-ELFILE - output file
+Blocks marked `:tangle foo.el' are written to file foo.el instead, with
+a generated header and footer.  An additional header argument
+`:var file-description \"text\"' is used in the file header.  Such a file
+gets a `require' in ELFILE and a final `provide'.
 
-Elisp source code blocks that are marked as \\=':tangle foo.el\\=' are written to file \\='foo.el\\=' instead.
-For these files extra header and footer are written. In this case, also an additional header argument
-\\=':var file-description \"text\"\\=' is evaluated and used in the file header.
-
-Shortly, all tangled source code blocks for file foo.el are written to one file \\='foo.el\\=' that look like
-
-;; foo.el --- text -*- coding: utf-8; lexical-binding: t; -*-
-;;
-;; Don't edit this file, edit file.org instead ...
-;;
-...
-\\=(provide `foo)
-
-Source code blocks that tangle to early-init.el are handled differently. In this case neither a
-`require' statement in file.el nor the `provide' clause is added to the file early-init.el."
+Blocks that tangle to early-init.el get neither a `require' nor a
+`provide' from this function; only the footer is added."
   (let* ((body-list ())
          (required-files-alist ())
          (required-files-last-alist ())
@@ -664,7 +615,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                 (if (string= dst "yes")
                                     (progn
                                       (setq body (concat body "\n"))
-                                      (add-to-list 'body-list body))
+                                      (unless (member body body-list) (push body body-list)))
                                   ;; ...else a .el file is requested explicitly.
                                   (progn
                                     (setq dst-file (expand-file-name (concat user-emacs-directory dst)))
@@ -692,7 +643,7 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                           (setq line (format
                                                       "(add-to-list 'load-path (concat user-emacs-directory \"%s\"))\n\n"
                                                       relative-dir))
-                                          (add-to-list 'body-list line)
+                                          (unless (member line body-list) (push line body-list))
                                           (setf (map-elt found-load-dir-alist dst-dir) t)
                                         )
 
@@ -712,8 +663,8 @@ Source code blocks that tangle to early-init.el are handled differently. In this
                                                 (setq line (format "(require '%s)" package-name))
                                                 (setq line (concat line (make-string (- 42 (length line)) ?\s) (format ";;%s\n\n" description)))
                                                 ))
-                                            (add-to-list 'required-files-alist line)
-                                            (add-to-list 'body-list line))
+                                            (unless (member line required-files-alist) (push line required-files-alist))
+                                            (unless (member line body-list) (push line body-list)))
 
                                           (with-temp-buffer (insert (psimacs/config/generate-preamble
                                                                      dst-file
@@ -740,7 +691,9 @@ Source code blocks that tangle to early-init.el are handled differently. In this
       (let* ((file (car element))
              (package-name (file-name-sans-extension (file-name-nondirectory file))))
 
-        (unless (equal package-name "early-init")
+        (if (equal package-name "early-init")
+            ;; The block itself provides the feature; only add the footer.
+            (with-temp-buffer (write-region (point-min) (point-max) file t))
           (with-temp-buffer (insert (format "(psimacs/config/load-feature-timing \"%s\")\n" package-name))
                             (insert "\n")
                             (insert (format "(provide '%s)\n" package-name))
@@ -758,13 +711,14 @@ Source code blocks that tangle to early-init.el are handled differently. In this
 ;; resulting elips file.
 ;;
 (defun psimacs/config/load-configuration-file (orgfile)
-  "Load the given configuration file ORGFILE unless it equals to \\='init.el\\=' itself.
+  "Tangle and load the configuration file ORGFILE.
 
-File \\='init.el\\=' is loaded automatically at startup. No extra loading is necessary.
-This function is basically an efficient replacement of `org-babel-load-file'.
-However, it performs some extra task on extraction of the elisp source code blocks.
-This happens in the `tangle-config-org' function.
-No byte compiling is performed for any elips file generated by the tangling procedure."
+Do nothing unless the generated .el file is missing or older than
+ORGFILE.  Do not load the result if it is init.el, because Emacs loads
+that file itself.  This is an efficient replacement of
+`org-babel-load-file'; the extraction happens in
+`psimacs/config/tangle-config-org'.  The generated files are not
+byte-compiled."
   (let* ((base-name (file-name-sans-extension orgfile))
          (elfile    (concat base-name ".el"))
         )
@@ -790,8 +744,8 @@ No byte compiling is performed for any elips file generated by the tangling proc
 (defun psimacs/file-system/copy-directory-files (src dst &optional only-newer-files)
   "Copy all files from SRC directory into DST directory recursively.
 
-If optional argument ONLY-NEWER-FILES is non nil source files are copied only if their time stamp is
-newer then the time stamp of the destination file."
+If optional ONLY-NEWER-FILES is non-nil, copy a file only if it is newer
+than its destination."
   (if (file-exists-p src)
       (progn
         (unless (file-exists-p dst)
@@ -824,201 +778,13 @@ newer then the time stamp of the destination file."
         )
     (make-directory src t)))
 
-(defun psimacs/file-system/synchronize-directories(src dst)
-  "This function synchronizes two directories.
+(defun psimacs/file-system/synchronize-directories (src dst)
+  "Synchronize directories SRC and DST.
 
-All files that are found in SRC and that are either not in DST or newer in SRC are copied to DST.
-All files that are found in DST and that are either not in SRC or newer in DST are copied to SRC.
-
-After this function is finished the two directories are identical."
+Copy every file that is missing from or newer than its counterpart in
+the other directory, in both directions, so both end up identical."
   (psimacs/file-system/copy-directory-files src dst t)
   (psimacs/file-system/copy-directory-files dst src t))
-
-;;
-;; Sync with dropbox
-;;   The main config file is taken from the dropbox folder but it is loaded from
-;;   the local directory (see below). Therefore we copy the main config file from
-;;   the dropbox emacs folder into the emacs home directory. If the main config
-;;   file in the emacs home directory is newer than the file in the dropbox folder
-;;   we update that one with the newer local one.
-;;   The agenda  and the roam-notes files are worked on the dropbox directly, but
-;;   a local copy is made for backup purpose.
-;;
-(defun psimacs/config/find-dropbox-folder ()
-  "Get the current dropbox folder on the running machine. Otherwise nil."
-  (interactive)
-  (let ((json-path
-	 (cond
-	  ((eq system-type 'windows-nt)
-	   (let* (
-		  (env-appdat      (getenv      "APPDATA"))
-		  (env-localappdat (getenv "LOCALAPPDATA"))
-		  (db-appdat-info-file
-		   (if env-appdat
-		       (concat (expand-file-name (file-name-as-directory env-appdat)) "Dropbox/info.json")
-		     nil))
-		  (db-localappdat-info-file
-		   (if env-localappdat
-		       (concat (expand-file-name (file-name-as-directory env-localappdat)) "Dropbox/info.json")
-		     nil))
-		  (db-user-home-info-file   "~/Dropbox/info.json")
-		  )
-	     (if (and db-appdat-info-file (file-exists-p db-appdat-info-file))
-		 db-appdat-info-file
-	       (if (and db-localappdat-info-file (file-exists-p db-localappdat-info-file))
-                   db-localappdat-info-file
-                 (if (and db-user-home-info-file (file-exists-p db-user-home-info-file))
-                     db-user-home-info-file
-                   nil)))
-	     ))
-	  ((or
-            (eq system-type 'darwin)
-            (eq system-type 'gnu/linux))
-	   (let* (
-		  (db-user-home-info-file   "~/.dropbox/info.json")
-		  )
-	     (if (and db-user-home-info-file (file-exists-p db-user-home-info-file))
-		 db-user-home-info-file
-	       nil)))
-	  )))
-    (if (and json-path
-             (file-exists-p json-path))
-        (progn
-          (require 'json)
-          (cdr (assoc 'path (car (json-read-file json-path))))) nil))
-)
-
-;;
-;; Initialize the directory constants for dropbox...
-;;
-(defconst psimacs/config/dropbox-dir
-  (let ( (f (psimacs/config/find-dropbox-folder)) )
-    (if f (file-name-as-directory f) nil))
-  "The psimacs dropbox directory or nil.")
-
-;;
-;; ... and the emacs configuration directory
-;;
-(defconst psimacs/config/dropbox-emacs-dir
-  (if psimacs/config/dropbox-dir (file-name-as-directory (concat psimacs/config/dropbox-dir
-                                                                 "psimacs")) nil)
-  "The psimacs dropbox Emacs configuration directory or nil.")
-
-;;
-;; The synchronization function.
-;;
-(defun psimacs/config/sync-with-dropbox ()
-  "Synchronize with \\='dropbox\\=' directory if it exists.
-
-The expected place in the \\='dropbox\\=' directory is \\='psimacs\\='."
-  (if (and psimacs/config/dropbox-dir
-           (file-directory-p psimacs/config/dropbox-dir))
-      (let* ((db-dir psimacs/config/dropbox-emacs-dir)
-             (sync-files-alist ())
-             (sync-dirs-alist  ()))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/main-org-file-name)
-                                             (concat db-dir psimacs/config/main-org-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/main-html-file-name)
-                                             (concat db-dir psimacs/config/main-html-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/keybindings-html-file-name)
-                                             (concat db-dir psimacs/config/keybindings-html-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/sorted-keybindings-html-file-name)
-                                             (concat db-dir psimacs/config/sorted-keybindings-html-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/keybindings-org-file-name)
-                                             (concat db-dir psimacs/config/keybindings-org-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/sorted-keybindings-org-file-name)
-                                             (concat db-dir psimacs/config/sorted-keybindings-org-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory psimacs/config/icon-file-name)
-                                             (concat db-dir psimacs/config/icon-file-name)))
-
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory psimacs/config/icon-cli-file-name)
-                                             (concat db-dir psimacs/config/icon-cli-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/license-file-name)
-                                             (concat db-dir psimacs/config/license-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/readme-file-name)
-                                             (concat db-dir psimacs/config/readme-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/git-ignore-file-name)
-                                             (concat db-dir psimacs/config/git-ignore-file-name)))
-        (add-to-list 'sync-files-alist (cons (concat user-emacs-directory
-                                                     psimacs/config/custom-file-name)
-                                             (concat db-dir psimacs/config/custom-file-name)))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/content-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/content-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/assets-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/assets-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/private-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/private-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/straight-version-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/straight-version-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/site-lisp-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/site-lisp-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/work-lisp-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/work-lisp-folder))))
-        (add-to-list 'sync-dirs-alist  (cons (file-name-as-directory (concat user-emacs-directory
-                                                                             psimacs/config/docs-folder))
-                                             (file-name-as-directory (concat db-dir
-                                                                             psimacs/config/docs-folder))))
-
-
-
-        ;;
-        ;; Create missing dropbox emacs directory
-        ;;
-        (unless (file-directory-p db-dir)
-          (make-directory db-dir t))
-        (dolist (files sync-files-alist)
-          (let ((file    (car files))
-                (db-file (cdr files)))
-            ;;
-            ;; Try to copy the file from dropbox to emacs directory...
-            ;;
-            (if (file-exists-p db-file)
-                (progn
-                  ;;
-                  ;; If the local file is newer, we update dropbox first
-                  ;;
-                  (when (file-newer-than-file-p file db-file)
-                    (copy-file file db-file t t))
-                  (when (or (not (file-exists-p file))
-                            (file-newer-than-file-p db-file file))
-                    (copy-file db-file file t t)))
-
-              ;; ...else try to upload to dropbox
-              (if (file-exists-p file)
-                  (copy-file file db-file t t)))))
-        (dolist (files sync-dirs-alist)
-          (let ((directory    (car files))
-                (db-directory (cdr files)))
-            (psimacs/file-system/synchronize-directories db-directory directory))))))
-
-;;
-;; Synchronize with dropbox
-;;
-(when psimacs/config/synchronize-at-startup
-  (psimacs/config/sync-with-dropbox)
-  (psimacs/config/load-feature-timing "early-init.el: sync-with-dropbox")
-)
 
 ;;
 ;; Extract elisp code from org files if necessary and load that code into
@@ -1039,4 +805,5 @@ The expected place in the \\='dropbox\\=' directory is \\='psimacs\\='."
 (psimacs/config/load-feature-timing "early-init.el: load-configuration-file")
 
 (provide 'early-init)
+;;; early-init.el ends here
 
