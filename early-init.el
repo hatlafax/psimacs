@@ -1,4 +1,4 @@
-;;; early-init.el --- -*- coding: utf-8; lexical-binding: t; -*-
+;;; early-init.el ---  -*- coding: utf-8; lexical-binding: t; -*-
 ;;
 ;; Copyright (C) 2020-2027 Johannes Brunen (hatlafax)
 ;;
@@ -21,6 +21,10 @@
 ;; along with this program; see the file LICENSE.  If not, write to
 ;; the Free Software Foundation, Inc., 51 Franklin Street, Fifth
 ;; Floor, Boston, MA 02110-1301, USA.
+;;
+;;; Commentary:
+;;
+;; Don't edit this file, edit init.org instead ...
 ;;
 ;;; Code:
 
@@ -112,32 +116,32 @@ Do not change it here!!!")
 ;;
 ;; Conveniency byte size constants
 ;;
-(defconst   1KB 1024)
-(defconst 512KB (*  512 1KB))
-(defconst   1MB (* 1024 1KB))
-(defconst   1GB (* 1024 1MB))
+(defconst   psimacs/size/1KB 1024)
+(defconst psimacs/size/512KB (*  512 psimacs/size/1KB))
+(defconst   psimacs/size/1MB (* 1024 psimacs/size/1KB))
+(defconst   psimacs/size/1GB (* 1024 psimacs/size/1MB))
 
-(defconst   2MB (*   2 1MB))
-(defconst   4MB (*   4 1MB))
-(defconst   8MB (*   8 1MB))
-(defconst  16MB (*  16 1MB))
-(defconst  24MB (*  24 1MB))
-(defconst  32MB (*  32 1MB))
-(defconst  64MB (*  64 1MB))
-(defconst 128MB (* 128 1MB))
-(defconst 256MB (* 256 1MB))
-(defconst 512MB (* 512 1MB))
+(defconst   psimacs/size/2MB (*   2 psimacs/size/1MB))
+(defconst   psimacs/size/4MB (*   4 psimacs/size/1MB))
+(defconst   psimacs/size/8MB (*   8 psimacs/size/1MB))
+(defconst  psimacs/size/16MB (*  16 psimacs/size/1MB))
+(defconst  psimacs/size/24MB (*  24 psimacs/size/1MB))
+(defconst  psimacs/size/32MB (*  32 psimacs/size/1MB))
+(defconst  psimacs/size/64MB (*  64 psimacs/size/1MB))
+(defconst psimacs/size/128MB (* 128 psimacs/size/1MB))
+(defconst psimacs/size/256MB (* 256 psimacs/size/1MB))
+(defconst psimacs/size/512MB (* 512 psimacs/size/1MB))
 
-(defconst   2GB (*   2 1GB))
-(defconst   4GB (*   4 1GB))
-(defconst   8GB (*   8 1GB))
-(defconst  16GB (*  16 1GB))
-(defconst  24GB (*  24 1GB))
-(defconst  32GB (*  32 1GB))
-(defconst  64GB (*  64 1GB))
-(defconst 128GB (* 128 1GB))
-(defconst 256GB (* 256 1GB))
-(defconst 512GB (* 512 1GB))
+(defconst   psimacs/size/2GB (*   2 psimacs/size/1GB))
+(defconst   psimacs/size/4GB (*   4 psimacs/size/1GB))
+(defconst   psimacs/size/8GB (*   8 psimacs/size/1GB))
+(defconst  psimacs/size/16GB (*  16 psimacs/size/1GB))
+(defconst  psimacs/size/24GB (*  24 psimacs/size/1GB))
+(defconst  psimacs/size/32GB (*  32 psimacs/size/1GB))
+(defconst  psimacs/size/64GB (*  64 psimacs/size/1GB))
+(defconst psimacs/size/128GB (* 128 psimacs/size/1GB))
+(defconst psimacs/size/256GB (* 256 psimacs/size/1GB))
+(defconst psimacs/size/512GB (* 512 psimacs/size/1GB))
 
 ;;
 ;; Primary Psimacs file and directory constants use for tangling.
@@ -172,19 +176,19 @@ Do not change it here!!!")
 ;;
 ;; Psimacs default garbage collection parameters
 ;;
-(defconst psimacs/config/gc-cons-threshold 32MB
+(defconst psimacs/config/gc-cons-threshold psimacs/size/32MB
   "The default value to use for `gc-cons-threshold'.
-If you experience freezing, decrease this. If you experience stuttering,
+If you experience freezing, decrease this.  If you experience stuttering,
 increase this.")
 
-(defconst psimacs/config/gc-low-cons-threshold 1MB
+(defconst psimacs/config/gc-low-cons-threshold psimacs/size/1MB
   "The default value to use for `gcmh-low-cons-threshold'.
-If you experience freezing, decrease this. If you experience stuttering,
+If you experience freezing, decrease this.  If you experience stuttering,
 increase this.")
 
 (defconst psimacs/config/gc-high-cons-threshold psimacs/config/gc-cons-threshold
   "The default value to use for `gcmh-high-cons-threshold'.
-If you experience freezing, decrease this. If you experience stuttering,
+If you experience freezing, decrease this.  If you experience stuttering,
 increase this.")
 
 (defconst psimacs/config/gc-cons-percentage 0.2
@@ -212,6 +216,8 @@ It is the fraction of the current heap size.")
 ;;
 (setq byte-compile-warnings '(not obsolete docstrings))
 (setq byte-compile-verbose nil)
+
+(defvar warning-suppress-log-types) ; defined in warnings.el, loaded lazily
 (setq warning-suppress-log-types '((comp) (bytecomp)))
 
 (if (and (featurep 'native-compile)
@@ -448,13 +454,13 @@ It is the fraction of the current heap size.")
 ;;
 ;; Preamble support
 ;;
-(defun psimacs/config/generate-preamble (file org-file description)
+(defun psimacs/config/generate-preamble (file description)
   "Generate a proper preamble string for the given file.
-FILE        : el file that get generated
-ORG-FILE    : org mode file that is prints
-DESCRIPTION : short description text"
+PACKAGE-NAME : file base without extension, e.g. `early-init'
+FILE         : el file that get generated
+DESCRIPTION  : short description text"
   (let (
-        (preamble (concat (format ";;; %s ---%s-*- coding: utf-8; lexical-binding: t; -*-\n" (file-name-nondirectory file) description)
+        (preamble (concat (format ";;; %s ---%s -*- coding: utf-8; lexical-binding: t; -*-\n" (file-name-nondirectory file) description)
                                   ";;\n"
                           (format ";; Copyright (C) %s %s (%s)\n"
                                   psimacs/config/copyright/year
@@ -485,6 +491,10 @@ DESCRIPTION : short description text"
                                   ";; along with this program; see the file LICENSE.  If not, write to\n"
                                   ";; the Free Software Foundation, Inc., 51 Franklin Street, Fifth\n"
                                   ";; Floor, Boston, MA 02110-1301, USA.\n"
+                                  ";;\n"
+                                  ";;; Commentary:\n"
+                                  ";;\n"
+                                  ";; Don't edit this file, edit init.org instead ...\n"
                                   ";;\n"
                                   ";;; Code:\n"
                                   "\n")))
@@ -668,7 +678,6 @@ Blocks that tangle to early-init.el get neither a `require' nor a
 
                                           (with-temp-buffer (insert (psimacs/config/generate-preamble
                                                                      dst-file
-                                                                     orgfile
                                                                      description))
                                                             (apply 'insert (reverse required-files-last-alist))
                                                             (setq required-files-last-alist required-files-alist)
@@ -694,14 +703,15 @@ Blocks that tangle to early-init.el get neither a `require' nor a
         (if (equal package-name "early-init")
             ;; The block itself provides the feature; only add the footer.
             (with-temp-buffer (write-region (point-min) (point-max) file t))
-          (with-temp-buffer (insert (format "(psimacs/config/load-feature-timing \"%s\")\n" package-name))
+          (with-temp-buffer (insert "(declare-function psimacs/config/load-feature-timing \"early-init\")\n")
+                            (insert (format "(psimacs/config/load-feature-timing \"%s\")\n" package-name))
                             (insert "\n")
                             (insert (format "(provide '%s)\n" package-name))
                             (insert (format ";;; %s.el ends here\n" package-name))
                             (write-region (point-min)
                                           (point-max) file t)))))
     (with-temp-file elfile
-      (insert (psimacs/config/generate-preamble elfile orgfile " Initialization file "))
+      (insert (psimacs/config/generate-preamble elfile " Initialization file "))
       (apply 'insert (reverse body-list))
       (insert "\n"))
     ))
