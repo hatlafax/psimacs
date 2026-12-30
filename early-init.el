@@ -1,4 +1,4 @@
-;;; early-init.el ---  -*- coding: utf-8; lexical-binding: t; -*-
+;;; early-init.el --- Early initialization file  -*- coding: utf-8; lexical-binding: t; -*-
 ;;
 ;; Copyright (C) 2020-2027 Johannes Brunen (hatlafax)
 ;;
@@ -40,7 +40,7 @@
       gc-cons-percentage 0.8
       ;; The value of this variable specifies the amount of consing before a
       ;; garbage collection occurs, as a fraction of the current heap size.
-)
+      )
 
 
 ;;
@@ -74,18 +74,18 @@
 
 Store the time since the beginning of the startup procedure and the
 time since the last call in `psimacs/config/startup-timing-result'."
-    (when psimacs/config/startup-timing
-        (let* ((ct  (current-time) )
-               (msg (format "It took %s and %s from startup to load feature %s."
-                    (format "%6.3f seconds" (float-time (time-subtract ct psimacs/config/last-time-point)))
-                    (format "%6.2f seconds" (float-time (time-subtract ct before-init-time)))
-                    feature
-                    )))
-            (push msg psimacs/config/startup-timing-result)
-        )
-        (setq psimacs/config/last-time-point (current-time))
+  (when psimacs/config/startup-timing
+    (let* ((ct  (current-time) )
+           (msg (format "It took %s and %s from startup to load feature %s."
+                        (format "%6.3f seconds" (float-time (time-subtract ct psimacs/config/last-time-point)))
+                        (format "%6.2f seconds" (float-time (time-subtract ct before-init-time)))
+                        feature
+                        )))
+      (push msg psimacs/config/startup-timing-result)
+      )
+    (setq psimacs/config/last-time-point (current-time))
     )
-)
+  )
 
 ;;
 ;; Tangling procedure constants.
@@ -114,7 +114,7 @@ compilation use `psimacs/config/inhibit-byte-compile-config-folder'.
 Do not change it here!!!")
 
 ;;
-;; Conveniency byte size constants
+;; Convenience byte size constants
 ;;
 (defconst   psimacs/size/1KB 1024)
 (defconst psimacs/size/512KB (*  512 psimacs/size/1KB))
@@ -144,7 +144,7 @@ Do not change it here!!!")
 (defconst psimacs/size/512GB (* 512 psimacs/size/1GB))
 
 ;;
-;; Primary Psimacs file and directory constants use for tangling.
+;; Primary Psimacs file and directory constants used for tangling.
 ;;
 (defconst psimacs/config/main-org-file-name "init.org"
   "The psimacs initialization file.")
@@ -199,7 +199,7 @@ It is the fraction of the current heap size.")
 ;; Loading of user-pre-early-init.el file.
 ;;
 (when psimacs/config/load-pre-early-init
-    (load (concat (file-name-as-directory user-emacs-directory) "user-pre-early-init") 'noerror 'nomessage))
+  (load (concat (file-name-as-directory user-emacs-directory) "user-pre-early-init") 'noerror 'nomessage))
 
 ;; Variables of packages that are not loaded yet at this point.
 (defvar native-comp-async-report-warnings-errors)
@@ -257,7 +257,7 @@ It is the fraction of the current heap size.")
 (setq-default lexical-binding t)
 
 ;;
-;; Inhibit the package manager at all (straight.el is used instead)
+;; Inhibit the package manager altogether (straight.el is used instead)
 ;;
 (setq package-enable-at-startup nil
       package-quickstart        nil)
@@ -269,7 +269,7 @@ It is the fraction of the current heap size.")
 (setq load-prefer-newer t)
 
 ;;
-;; If this option is nil, changing a frame' font, menu bar, tool bar, internal borders,
+;; If this option is nil, changing a frame's font, menu bar, tool bar, internal borders,
 ;; fringes or scroll bars may resize its outer frame in order to keep the number of
 ;; columns or lines of its text area unaltered. If this option is t, no such resizing
 ;; is done.
@@ -279,9 +279,9 @@ It is the fraction of the current heap size.")
 ;;
 ;; Change color to avoid screen flickering
 ;;
-;(set-face-foreground 'default "#d0bf8f" nil) ; the alect-dark theme forground color
+;(set-face-foreground 'default "#d0bf8f" nil) ; the alect-dark theme foreground color
 ;(set-face-background 'default "#3f3f3f" nil) ; the alect-dark theme background color
-;(set-face-foreground 'default "#bbc2cf" nil) ; the doom-one theme forground color
+;(set-face-foreground 'default "#bbc2cf" nil) ; the doom-one theme foreground color
 ;(set-face-background 'default "#282c34" nil) ; the doom-one theme background color
 ;(set-face-background 'default "#2B2320" nil) ; the kaolin-valley-dark theme background color
 ;(set-face-background 'default "#2B2320" nil) ; the kaolin-valley-dark theme background color
@@ -393,6 +393,17 @@ It is the fraction of the current heap size.")
                 (ns-transparent-titlebar . t))
               default-frame-alist))
 
+;; Paint the freshly created initial frame dark.  The native Windows client
+;; area stays white until the first redisplay, which is inhibited during init,
+;; so one redisplay is allowed through before the user init file is loaded.
+(defun psimacs/early-init/paint-initial-frame ()
+  "Force a single redisplay so the initial frame shows its dark background."
+  (when (display-graphic-p)
+    (let ((inhibit-redisplay nil))
+      (redisplay t))))
+
+(add-hook 'before-init-hook #'psimacs/early-init/paint-initial-frame)
+
 ;;
 ;; After initialization set the garbage collection threshold to a reasonable value.
 ;;
@@ -402,7 +413,7 @@ It is the fraction of the current heap size.")
         gc-cons-percentage (or psimacs/config/gc-cons-percentage 0.1))
   (run-with-idle-timer 1 nil #'garbage-collect))
 
-;; this is done by gcmc later in setup
+;; this is done by gcmh later in setup
 ;(add-hook 'after-init-hook #'psimacs/early-init/restore-gc t)
 
 ;;
@@ -461,12 +472,12 @@ FILE         : el file that get generated
 DESCRIPTION  : short description text"
   (let (
         (preamble (concat (format ";;; %s ---%s -*- coding: utf-8; lexical-binding: t; -*-\n" (file-name-nondirectory file) description)
-                                  ";;\n"
+                          ";;\n"
                           (format ";; Copyright (C) %s %s (%s)\n"
                                   psimacs/config/copyright/year
                                   psimacs/config/copyright/author
                                   psimacs/config/copyright/pseudonyme)
-                                  ";;\n"
+                          ";;\n"
                           (format ";; Author:  %s <%s>\n"
                                   psimacs/config/copyright/author
                                   psimacs/config/copyright/email)
@@ -474,43 +485,43 @@ DESCRIPTION  : short description text"
                           (format ";; License: %s %s\n"
                                   psimacs/config/copyright/license
                                   psimacs/config/copyright/version)
-                                  ";;\n"
-                                  ";; This file is not part of GNU Emacs.\n"
-                                  ";;\n"
-                                  ";; This program is free software; you can redistribute it and/or\n"
+                          ";;\n"
+                          ";; This file is not part of GNU Emacs.\n"
+                          ";;\n"
+                          ";; This program is free software; you can redistribute it and/or\n"
                           (format ";; modify it under the terms of the %s\n"
                                   psimacs/config/copyright/license)
                           (format ";; %s published by the Free Software Foundation.\n" psimacs/config/copyright/version)
-                                  ";;\n"
-                                  ";; This program is distributed in the hope that it will be useful,\n"
-                                  ";; but WITHOUT ANY WARRANTY; without even the implied warranty of\n"
-                                  ";; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU\n"
-                                  ";; General Public License for more details.\n"
-                                  ";;\n"
-                                  ";; You should have received a copy of the GNU General Public License\n"
-                                  ";; along with this program; see the file LICENSE.  If not, write to\n"
-                                  ";; the Free Software Foundation, Inc., 51 Franklin Street, Fifth\n"
-                                  ";; Floor, Boston, MA 02110-1301, USA.\n"
-                                  ";;\n"
-                                  ";;; Commentary:\n"
-                                  ";;\n"
-                                  ";; Don't edit this file, edit init.org instead ...\n"
-                                  ";;\n"
-                                  ";;; Code:\n"
-                                  "\n")))
+                          ";;\n"
+                          ";; This program is distributed in the hope that it will be useful,\n"
+                          ";; but WITHOUT ANY WARRANTY; without even the implied warranty of\n"
+                          ";; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU\n"
+                          ";; General Public License for more details.\n"
+                          ";;\n"
+                          ";; You should have received a copy of the GNU General Public License\n"
+                          ";; along with this program; see the file LICENSE.  If not, write to\n"
+                          ";; the Free Software Foundation, Inc., 51 Franklin Street, Fifth\n"
+                          ";; Floor, Boston, MA 02110-1301, USA.\n"
+                          ";;\n"
+                          ";;; Commentary:\n"
+                          ";;\n"
+                          ";; Don't edit this file, edit init.org instead ...\n"
+                          ";;\n"
+                          ";;; Code:\n"
+                          "\n")))
     preamble
+    )
   )
-)
 
 (defun psimacs/config/tangle-canceled-p (token)
-    "Return t if TOKEN is matching the `canceled' criteria."
-    (when (or (string-prefix-p "CANCELED" token t)
-              (string-prefix-p "DISABLED" token t)
-              (string-match-p "^.*:NOEXPORT:.*$" (upcase token))
-          )
-        t
+  "Return t if TOKEN is matching the `canceled' criteria."
+  (when (or (string-prefix-p "CANCELED" token t)
+            (string-prefix-p "DISABLED" token t)
+            (string-match-p "^.*:NOEXPORT:.*$" (upcase token))
+            )
+    t
     )
-)
+  )
 
 (defun psimacs/config/tangle-section-canceled ()
   "Return non-nil if the current Org section is canceled.
@@ -519,57 +530,57 @@ A section is canceled if its header, or any parent header, starts with
 CANCELED or DISABLED, or carries the :noexport: tag.  Headers look like
 \"** CANCELED Some section header text\".  Search the header tree up to
 the root."
-    ;;(save-excursion (if (re-search-backward "^\\*+\\s-+\\(.*?\\)?\\s-*$" nil t)
-    ;;                   (or (string-prefix-p "CANCELED" (match-string 1) t)
-    ;;                       (string-prefix-p "DISABLED" (match-string 1) t)
-    ;;                       (string-match-p "^.*:NOEXPORT:.*$" (match-string 1))
-    ;;                   ) nil))
-    ;;(message "---------------------------------------------------------------------------------------------")
-    (save-excursion
-        (let ( (result nil) (loop t) (n 0) (i 0) )
-            (while (and (not result) loop)
-                (if (re-search-backward "^\\(\\*+\\)\\s-+\\(.*?\\)?\\s-*$" nil t)
-                    (progn
-                        ;;(message "%s" (match-string 0))
-                        (setq i (length (match-string 1)))
-                        (if (= n 0)
-                            (progn
-                                (setq n i)
-                                (when (psimacs/config/tangle-canceled-p (match-string 2))
-                                    (setq result t)
-                                    (setq loop nil)
-                                    ;;(message "=> early canceled -> result t %s" (match-string 0))
-                                )
-                            )
-                            ;; else n > 0
-                            (when (not result)
-                                (if (< i n)
-                                    (progn
-                                        (when (psimacs/config/tangle-canceled-p (match-string 2))
-                                            (setq result t)
-                                            ;;(message "=> canceled!!! %s" (match-string 0))
-                                        )
-
-                                        (when (<= i 1)
-                                            (setq loop nil)
-                                            ;;(message "=> stopped!!! %s" (match-string 0))
-                                        )
-
-                                        (setq n i)
-                                    )
-                                  ;;(message "=> discarded i = %s, n = %s" i n)
-                                )
-                            )
-                        )
+  ;;(save-excursion (if (re-search-backward "^\\*+\\s-+\\(.*?\\)?\\s-*$" nil t)
+  ;;                   (or (string-prefix-p "CANCELED" (match-string 1) t)
+  ;;                       (string-prefix-p "DISABLED" (match-string 1) t)
+  ;;                       (string-match-p "^.*:NOEXPORT:.*$" (match-string 1))
+  ;;                   ) nil))
+  ;;(message "---------------------------------------------------------------------------------------------")
+  (save-excursion
+    (let ( (result nil) (loop t) (n 0) (i 0) )
+      (while (and (not result) loop)
+        (if (re-search-backward "^\\(\\*+\\)\\s-+\\(.*?\\)?\\s-*$" nil t)
+            (progn
+              ;;(message "%s" (match-string 0))
+              (setq i (length (match-string 1)))
+              (if (= n 0)
+                  (progn
+                    (setq n i)
+                    (when (psimacs/config/tangle-canceled-p (match-string 2))
+                      (setq result t)
+                      (setq loop nil)
+                      ;;(message "=> early canceled -> result t %s" (match-string 0))
+                      )
                     )
-                  (setq loop nil)
+                ;; else n > 0
+                (when (not result)
+                  (if (< i n)
+                      (progn
+                        (when (psimacs/config/tangle-canceled-p (match-string 2))
+                          (setq result t)
+                          ;;(message "=> canceled!!! %s" (match-string 0))
+                          )
+
+                        (when (<= i 1)
+                          (setq loop nil)
+                          ;;(message "=> stopped!!! %s" (match-string 0))
+                          )
+
+                        (setq n i)
+                        )
+                    ;;(message "=> discarded i = %s, n = %s" i n)
+                    )
+                  )
                 )
-            )
-            ;;(message "=> final result %s" result)
-            result
+              )
+          (setq loop nil)
+          )
         )
+      ;;(message "=> final result %s" result)
+      result
+      )
     )
-)
+  )
 
 (eval-when-compile (require 'map))
 
@@ -655,7 +666,7 @@ Blocks that tangle to early-init.el get neither a `require' nor a
                                                       relative-dir))
                                           (unless (member line body-list) (push line body-list))
                                           (setf (map-elt found-load-dir-alist dst-dir) t)
-                                        )
+                                          )
 
                                         (let ((description " "))
                                           (when (string-match
@@ -693,7 +704,7 @@ Blocks that tangle to early-init.el get neither a `require' nor a
                                                                       (point-max) dst-file t)))))))))))
 
     ;;
-    ;; Add the config pathes to Emacs load path list and add the final provide-clause to the
+    ;; Add the config paths to Emacs load path list and add the final provide-clause to the
     ;; written emacs package files.
     ;;
     (dolist (element found-files-alist)
@@ -717,8 +728,8 @@ Blocks that tangle to early-init.el get neither a `require' nor a
     ))
 
 ;;
-;; Next function extracts the elips code from the org-file and possibly loads the
-;; resulting elips file.
+;; The next function extracts the elisp code from the org-file and possibly loads the
+;; resulting elisp file.
 ;;
 (defun psimacs/config/load-configuration-file (orgfile)
   "Tangle and load the configuration file ORGFILE.
@@ -731,7 +742,7 @@ that file itself.  This is an efficient replacement of
 byte-compiled."
   (let* ((base-name (file-name-sans-extension orgfile))
          (elfile    (concat base-name ".el"))
-        )
+         )
     (when (and psimacs/config/tangle-anything
                (or (not (file-exists-p elfile))
                    (file-newer-than-file-p orgfile elfile)))
@@ -740,16 +751,16 @@ byte-compiled."
 
         ;; Empty config directory. It will be refilled by the following tangle command.
         (when (file-directory-p config-dir)
-            (delete-directory config-dir t))
+          (delete-directory config-dir t))
 
         (psimacs/config/tangle-config-org orgfile elfile)
 
         (unless psimacs/config/inhibit-byte-compile-config-folder
-            (setq psimacs/config/byte-compile-config-folder t))
-      )
+          (setq psimacs/config/byte-compile-config-folder t))
+        )
 
-    (unless (equal (file-name-nondirectory elfile) "init.el")
-      (load (file-name-sans-extension elfile))))))
+      (unless (equal (file-name-nondirectory elfile) "init.el")
+        (load (file-name-sans-extension elfile))))))
 
 (defun psimacs/file-system/copy-directory-files (src dst &optional only-newer-files)
   "Copy all files from SRC directory into DST directory recursively.
@@ -778,12 +789,12 @@ than its destination."
               (setq dst-file (concat (file-name-as-directory dst-dir)
                                      (file-name-nondirectory f)))
 
-                                        ;(if (file-exists-p dst-file)
+              ;(if (file-exists-p dst-file)
               (if only-newer-files (when (file-newer-than-file-p f dst-file)
                                      (copy-file f dst-file t t))
                 ;; ...else always copy
                 (copy-file f dst-file t t))
-                                        ;)
+              ;)
               )))
         )
     (make-directory src t)))
@@ -807,7 +818,7 @@ the other directory, in both directions, so both end up identical."
 ;; Loading of user-post-early-init.el file.
 ;;
 (when psimacs/config/load-post-early-init
-    (load (concat (file-name-as-directory user-emacs-directory) "user-post-early-init") 'noerror 'nomessage))
+  (load (concat (file-name-as-directory user-emacs-directory) "user-post-early-init") 'noerror 'nomessage))
 
 ;;
 ;; Timing point for early-init

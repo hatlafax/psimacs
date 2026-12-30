@@ -1,10 +1,18 @@
 ;;; eat-windows.el --- Eat configuration -*- lexical-binding: t; -*-
 
+;;; Commentary:
+
+;; Runs Eat processes on native Windows through a pywinpty (ConPTY) bridge
+;; script.  Enable with `eat-windows-pywinpty-mode'; it is enabled
+;; automatically when this file is loaded on Windows.
+
+;;; Code:
+
 (require 'cl-lib)
 
 (defgroup eat-windows nil
   "Personal Eat configuration."
-  :group 'custom-init)
+  :group 'eat)
 
 (defcustom eat-windows-pywinpty-python
   (or (executable-find "python") "python")
@@ -61,8 +69,10 @@ When nil, no bridge debug log is written."
 
 (defvar eat-terminal)
 (defvar eat-term-terminfo-directory)
-(defvar eat-windows-conpty-mode nil)
-(defvar eat-windows-pywinpty-mode nil)
+;; Defined by `define-minor-mode' below; declared for the byte-compiler.
+(defvar eat-windows-pywinpty-mode)
+;; From `init-constants'; true on native Windows.
+(defvar psimacs/system/is-win32-p)
 (declare-function eat--adjust-process-window-size "eat")
 (declare-function eat-exec "eat")
 (declare-function eat-term-name "eat")
@@ -194,9 +204,10 @@ When nil, no bridge debug log is written."
         (append bridge-command (list "--") argv)))))
 
 (defun eat-windows-conpty--around-eat-exec (fn &rest args)
-  "Run Eat's process through Windows ConPTY when appropriate."
+  "Run Eat's process through Windows ConPTY when appropriate.
+FN is the advised `eat-exec' and ARGS are its arguments."
   (if (or (not eat-windows-pywinpty-mode)
-          (not (eq system-type 'windows-nt))
+          (not psimacs/system/is-win32-p)
           (file-remote-p default-directory))
       (apply fn args)
     (let ((make-process-function (symbol-function #'make-process)))
@@ -227,7 +238,8 @@ When nil, no bridge debug log is written."
 
 (defun eat-windows-pywinpty--around-adjust-process-window-size
     (fn process windows)
-  "Resize the pywinpty bridge after Eat updates its terminal model."
+  "Resize the pywinpty bridge after Eat updates its terminal model.
+FN is the advised function; PROCESS and WINDOWS are its arguments."
   (let ((size (funcall fn process windows)))
     (when (and eat-windows-pywinpty-mode
                size
@@ -264,7 +276,8 @@ When nil, no bridge debug log is written."
      #'eat--adjust-process-window-size
      #'eat-windows-pywinpty--around-adjust-process-window-size)))
 
-(when (and (eq system-type 'windows-nt)
+;; Switch the bridge on when this file is loaded on native Windows.
+(when (and psimacs/system/is-win32-p
            (require 'eat nil t))
   (eat-windows-pywinpty-mode 1))
 

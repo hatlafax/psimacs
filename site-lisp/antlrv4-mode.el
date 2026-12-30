@@ -1,47 +1,45 @@
-;;; antlrv4-mode.el --- major mode for antlrv4  -*- lexical-binding: t; -*-
+;;; antlrv4-mode.el --- Major mode for ANTLRv4 grammars -*- lexical-binding: t; -*-
 
-(eval-when-compile
-  (require 'rx))
+;;; Commentary:
 
+;; A small major mode for ANTLRv4 grammar files (`.g4'): syntax table and
+;; a few font-lock rules.  Derived from `prog-mode'.
+
+;;; Code:
+
+;; Syntax table: `//' comments, single-quoted strings, `-' and `_' as word
+;; constituents so that rule names are highlighted as one word.
 (defconst antlrv4-mode-syntax-table
   (let ((table (make-syntax-table)))
-
-    ;; space is whitespace
-    (modify-syntax-entry ?\s " ")
-
-    ;; ' is a string delimiter
+    ;; ' is a string delimiter; " is not.
     (modify-syntax-entry ?' "\"" table)
-    ;; " is not a string delimiter too
-    ;;(modify-syntax-entry ?\" "-" table)
 
-    ;; / is punctuation, but // is a comment starter
+    ;; / is punctuation, but // starts a comment that ends at the newline.
     (modify-syntax-entry ?/ ". 12" table)
-    ;; \n is a comment ender
     (modify-syntax-entry ?\n ">" table)
 
-    ;; - and _ are word constituents
+    ;; - and _ are word constituents.
     (modify-syntax-entry ?_ "w" table)
     (modify-syntax-entry ?- "w" table)
 
-    ;; symbols
+    ;; Operators are symbol constituents.
     (modify-syntax-entry ?*  "_" table)
     (modify-syntax-entry ?+  "_" table)
     (modify-syntax-entry ??  "_" table)
     (modify-syntax-entry ?!  "_" table)
     (modify-syntax-entry ?=  "_" table)
 
-    ;; punctations
+    ;; Punctuation.
     (modify-syntax-entry ?:  "." table)
     (modify-syntax-entry ?\; "." table)
     (modify-syntax-entry ?|  "." table)
-    (modify-syntax-entry ?\( "." table)
-    (modify-syntax-entry ?\) "." table)
 
-    ;; valid brackets
+    ;; Parentheses are the only brackets.
     (modify-syntax-entry ?\( "()" table)
     (modify-syntax-entry ?\) ")(" table)
 
-    table))
+    table)
+  "Syntax table used in `antlrv4-mode' buffers.")
 
 (defvar antlrv4-mode-abbrev-table nil
   "Abbreviation table used in `antlrv4-mode' buffers.")
@@ -49,51 +47,29 @@
 (define-abbrev-table 'antlrv4-mode-abbrev-table
   '())
 
-;font-lock-warning-face
-;font-lock-function-name-face
-;font-lock-function-call-face
-;font-lock-variable-name-face
-;font-lock-variable-use-face
-;font-lock-keyword-face
-;font-lock-comment-face
-;font-lock-comment-delimiter-face
-;font-lock-type-face
-;font-lock-constant-face
-;font-lock-builtin-face
-;font-lock-preprocessor-face
-;font-lock-string-face
-;font-lock-doc-face
-;font-lock-doc-markup-face
-;font-lock-negation-char-face
-;font-lock-escape-face
-;font-lock-number-face
-;font-lock-operator-face
-;font-lock-property-name-face
-;font-lock-property-use-face
-;font-lock-punctuation-face
-;font-lock-bracket-face
-;font-lock-delimiter-face
-;font-lock-misc-punctuation-face
-
-(setq antlrv4-mode--font-lock-defaults
-      '(
-        ("grammar\\|annotations" . 'font-lock-keyword-face)
-        ("separator\\|description\\|dublication\\|substitute_count\\|auto_substitute" . 'font-lock-constant-face)
-        ("^\\([[:word:]_-]+\\)\s*$" . (1 'font-lock-variable-name-face))
-        ("\s+\\([[:word:]_-]+\\)" . (1 'font-lock-type-face))
-      )
-)
+;; Font-lock rules: keywords, option names, a rule name alone on its line and
+;; the identifiers that follow whitespace.
+(defconst antlrv4-mode--font-lock-defaults
+  '(("grammar\\|annotations" . 'font-lock-keyword-face)
+    ("separator\\|description\\|dublication\\|substitute_count\\|auto_substitute"
+     . 'font-lock-constant-face)
+    ("^\\([[:word:]_-]+\\) *$" . (1 'font-lock-variable-name-face))
+    (" +\\([[:word:]_-]+\\)" . (1 'font-lock-type-face)))
+  "Font-lock keywords of `antlrv4-mode'.")
 
 ;;;###autoload
 (define-derived-mode antlrv4-mode prog-mode "AntlrV4"
+  "Major mode for editing ANTLRv4 grammar files."
   :syntax-table antlrv4-mode-syntax-table
   :abbrev-table antlrv4-mode-abbrev-table
-  (setq font-lock-defaults '(antlrv4-mode--font-lock-defaults))
-)
+  (setq-local font-lock-defaults '(antlrv4-mode--font-lock-defaults))
+  ;; Let `comment-dwim' (\\[comment-dwim]) use `//' comments.
+  (setq-local comment-start "// ")
+  (setq-local comment-end ""))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.g4\\'" . antlrv4-mode))
 
 (provide 'antlrv4-mode)
 
-;;; antlr-mode.el ends here
+;;; antlrv4-mode.el ends here

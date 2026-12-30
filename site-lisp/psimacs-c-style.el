@@ -1,35 +1,46 @@
-;;; psimacs-c-style.el --- Psimacs C/C++ style for c-mode
+;;; psimacs-c-style.el --- Psimacs C/C++ style for CC Mode and tree-sitter -*- lexical-binding: t; -*-
 
 ;; Keywords: c, tools
 
 ;;; Commentary:
 
-;; Provides the Psimacs C/C++ coding style. You may wish to add
-;; `psimacs-set-c-style' to your `c-mode-common-hook' after requiring this
-;; file. For example:
+;; Provides the Psimacs C/C++ coding style for the classic CC Mode modes
+;; (`c-mode', `c++-mode') and the RET behaviour for both the classic and the
+;; tree-sitter modes (`c-ts-mode', `c++-ts-mode').
 ;;
-;;    (add-hook 'c-mode-common-hook 'psimacs-set-c-style)
+;; The style itself (`psimacs-c-style') is a CC Mode style.  The tree-sitter
+;; modes ignore CC Mode styles; their indentation is configured with
+;; `c-ts-mode-indent-style' and `c-ts-mode-indent-offset' instead.
 ;;
-;; If you want the RETURN key to go to the next line and space over
-;; to the right place, add this to your .emacs right after the load-file:
+;; Usage:
 ;;
-;;    (add-hook 'c-mode-common-hook 'psimacs-make-newline-indent)
+;;    (add-hook 'c-mode-common-hook #'psimacs-set-c-style)
+;;    (add-hook 'c-mode-common-hook #'psimacs-make-newline-indent)
+;;    (add-hook 'c-ts-base-mode-hook #'psimacs-make-newline-indent)
 
 ;;; Code:
 
-;; For some reason 1) c-backward-syntactic-ws is a macro and 2)  under Emacs 22
-;; bytecode cannot call (unexpanded) macros at run time:
-(eval-when-compile (require 'cc-defs))
+;; `c-backward-syntactic-ws' is a macro, so CC Mode must be loaded at compile
+;; time.  At run time the CC Mode engine is loaded by `c-mode' itself.
+(eval-when-compile (require 'cc-mode))
 
-;; Wrapper function needed for Emacs 21 and XEmacs (Emacs 22 offers the more
-;; elegant solution of composing a list of lineup functions or quantities with
-;; operators such as "add")
-(defun psimacs-c-lineup-expression-plus-4 (langelem)
-  "Indents to the beginning of the current C expression plus 4 spaces.
+;; Dynamic variables of the two mode families; declared so that the file
+;; compiles without loading either of them.
+(defvar c-mode-base-map)
+(defvar c-ts-base-mode-map)
+(defvar c-tab-always-indent)
+
+(declare-function c-add-style "cc-mode")
+(declare-function c-backward-sws "cc-engine")
+
+;; A wrapper function is needed because `c-offsets-alist' lineup entries
+;; must be functions or quantities, not compositions.
+(defun psimacs-c-lineup-expression-plus-4 (_langelem)
+  "Indent to the beginning of the current C expression plus 4 spaces.
 
 This implements title \"Function Declarations and Definitions\"
 of the Psimacs C++ Style Guide for the case where the previous
-line ends with an open parenthese.
+line ends with an open parenthesis.
 
 \"Current C expression\", as per the Psimacs Style Guide and as
 clarified by subsequent discussions, means the whole expression
@@ -37,28 +48,29 @@ regardless of the number of nested parentheses, but excluding
 non-expression material such as \"if(\" and \"for(\" control
 structures.
 
-Suitable for inclusion in `c-offsets-alist'."
+Suitable for inclusion in `c-offsets-alist'.  The argument
+_LANGELEM is the syntactic element and is not used."
   (save-excursion
     (back-to-indentation)
-    ;; Go to beginning of *previous* line:
+    ;; Go to the beginning of the *previous* line.
     (c-backward-syntactic-ws)
     (back-to-indentation)
     (cond
-     ;; We are making a reasonable assumption that if there is a control
-     ;; structure to indent past, it has to be at the beginning of the line.
+     ;; A control structure to indent past is assumed to be at the beginning
+     ;; of the line.
      ((looking-at "\\(\\(if\\|for\\|while\\)\\s *(\\)")
       (goto-char (match-end 1)))
-     ;; For constructor initializer lists, the reference point for line-up is
-     ;; the token after the initial colon.
+     ;; For constructor initializer lists the reference point for the line-up
+     ;; is the token after the initial colon.
      ((looking-at ":\\s *")
       (goto-char (match-end 0))))
     (vector (+ 4 (current-column)))))
 
+;; The CC Mode style definition, registered by `psimacs-set-c-style'.
 ;;;###autoload
 (defconst psimacs-c-style
   `((c-recognize-knr-p . nil)
-    (c-enable-xemacs-performance-kludge-p . t) ; speed up indentation in XEmacs
-    (c-basic-offset . 2)
+    (c-basic-offset . 4)
     (indent-tabs-mode . nil)
     (c-comment-only-line-offset . 0)
     (c-hanging-braces-alist . ((defun-open after)
@@ -115,27 +127,35 @@ Suitable for inclusion in `c-offsets-alist'."
                         (label . /)
                         (case-label . +)
                         (statement-case-open . +)
-                        (statement-case-intro . +) ; case w/o {
+                        (statement-case-intro . +) ; case without braces
                         (access-label . /)
                         (innamespace . 0))))
   "Psimacs C/C++ Programming Style.")
 
 ;;;###autoload
 (defun psimacs-set-c-style ()
-  "Set the current buffer's c-style to Psimacs C/C++ Programming
-  Style. Meant to be added to `c-mode-common-hook'."
+  "Set the CC Mode style of the current buffer to the Psimacs style.
+Meant to be added to `c-mode-common-hook'.  It has no effect in the
+tree-sitter modes, which do not use CC Mode styles."
   (interactive)
-  (make-local-variable 'c-tab-always-indent)
-  (setq c-tab-always-indent t)
-  (c-add-style "Psimacs" psimacs-c-style t))
+  ;; The tree-sitter modes are registered as derived from the classic ones,
+  ;; hence they must be excluded explicitly.
+  (when (and (not (derived-mode-p 'c-ts-base-mode))
+             (derived-mode-p 'c-mode 'c++-mode))
+    (setq-local c-tab-always-indent t)
+    (c-add-style "Psimacs" psimacs-c-style t)))
 
 ;;;###autoload
 (defun psimacs-make-newline-indent ()
-  "Sets up preferred newline behavior. Not set by default. Meant
-  to be added to `c-mode-common-hook'."
+  "Make RET insert a newline and indent the new line in C and C++ buffers.
+Meant to be added to `c-mode-common-hook' and `c-ts-base-mode-hook'.
+The binding is made in the shared mode maps of both families, so
+repeated calls are harmless."
   (interactive)
-  (define-key c-mode-base-map "\C-m" 'newline-and-indent)
-  (define-key c-mode-base-map [ret] 'newline-and-indent))
+  (dolist (map (list (and (boundp 'c-mode-base-map) c-mode-base-map)
+                     (and (boundp 'c-ts-base-mode-map) c-ts-base-mode-map)))
+    (when (keymapp map)
+      (keymap-set map "RET" #'newline-and-indent))))
 
 (provide 'psimacs-c-style)
 ;;; psimacs-c-style.el ends here
