@@ -2478,7 +2478,7 @@ to it's documentation string.
 ;; Frame geometry state.  All values are in pixels.  The "initial" values
 ;; describe the centered main frame, the "default" values are the ones that
 ;; are applied to each newly created frame according to the current strategy,
-;; and the numbered ones are the five slots of the "layout" strategy.
+;; and `frame-layout-slots' holds the five slots of the "layout" strategy.
 ;;
 (defconst psimacs/config/default-frame-offset 20
   "Pixel offset between cascaded frames.")
@@ -2493,30 +2493,10 @@ to it's documentation string.
 (defvar psimacs/config/default-frame-size-x 0 "Width applied to new frames.")
 (defvar psimacs/config/default-frame-size-y 0 "Height applied to new frames.")
 
-(defvar psimacs/config/default-frame-1-pos-x  0 "X position of layout slot 1.")
-(defvar psimacs/config/default-frame-1-pos-y  0 "Y position of layout slot 1.")
-(defvar psimacs/config/default-frame-1-size-x 0 "Width of layout slot 1.")
-(defvar psimacs/config/default-frame-1-size-y 0 "Height of layout slot 1.")
-
-(defvar psimacs/config/default-frame-2-pos-x  0 "X position of layout slot 2.")
-(defvar psimacs/config/default-frame-2-pos-y  0 "Y position of layout slot 2.")
-(defvar psimacs/config/default-frame-2-size-x 0 "Width of layout slot 2.")
-(defvar psimacs/config/default-frame-2-size-y 0 "Height of layout slot 2.")
-
-(defvar psimacs/config/default-frame-3-pos-x  0 "X position of layout slot 3.")
-(defvar psimacs/config/default-frame-3-pos-y  0 "Y position of layout slot 3.")
-(defvar psimacs/config/default-frame-3-size-x 0 "Width of layout slot 3.")
-(defvar psimacs/config/default-frame-3-size-y 0 "Height of layout slot 3.")
-
-(defvar psimacs/config/default-frame-4-pos-x  0 "X position of layout slot 4.")
-(defvar psimacs/config/default-frame-4-pos-y  0 "Y position of layout slot 4.")
-(defvar psimacs/config/default-frame-4-size-x 0 "Width of layout slot 4.")
-(defvar psimacs/config/default-frame-4-size-y 0 "Height of layout slot 4.")
-
-(defvar psimacs/config/default-frame-5-pos-x  0 "X position of layout slot 5.")
-(defvar psimacs/config/default-frame-5-pos-y  0 "Y position of layout slot 5.")
-(defvar psimacs/config/default-frame-5-size-x 0 "Width of layout slot 5.")
-(defvar psimacs/config/default-frame-5-size-y 0 "Height of layout slot 5.")
+;; The layout slots: one list (POS-X POS-Y SIZE-X SIZE-Y) per slot, slot 1
+;; first.  Filled by `psimacs/config/calculate_layout_positions'.
+(defvar psimacs/config/frame-layout-slots (make-list 5 '(0 0 0 0))
+  "Geometry of the five layout slots as (POS-X POS-Y SIZE-X SIZE-Y) lists.")
 
 (defvar psimacs/config/default-frame-placement-counter 1
   "Layout slot (1..max) that the next new frame will occupy.")
@@ -2611,26 +2591,15 @@ to it's documentation string.
             psimacs/config/default-frame-pos-y    y0_0
             psimacs/config/default-frame-size-x   s0_x
             psimacs/config/default-frame-size-y   s0_y
-            psimacs/config/default-frame-1-pos-x  x1_0
-            psimacs/config/default-frame-1-pos-y  y1_0
-            psimacs/config/default-frame-1-size-x s1_x
-            psimacs/config/default-frame-1-size-y s1_y
-            psimacs/config/default-frame-2-pos-x  x2_0
-            psimacs/config/default-frame-2-pos-y  y2_0
-            psimacs/config/default-frame-2-size-x s2_x
-            psimacs/config/default-frame-2-size-y s2_y
-            psimacs/config/default-frame-3-pos-x  x3_0
-            psimacs/config/default-frame-3-pos-y  y3_0
-            psimacs/config/default-frame-3-size-x s3_x
-            psimacs/config/default-frame-3-size-y s3_y
-            psimacs/config/default-frame-4-pos-x  x4_0
-            psimacs/config/default-frame-4-pos-y  y4_0
-            psimacs/config/default-frame-4-size-x s4_x
-            psimacs/config/default-frame-4-size-y s4_y
-            psimacs/config/default-frame-5-pos-x  psimacs/config/initial-frame-pos-x
-            psimacs/config/default-frame-5-pos-y  psimacs/config/initial-frame-pos-y
-            psimacs/config/default-frame-5-size-x psimacs/config/initial-frame-size-x
-            psimacs/config/default-frame-5-size-y psimacs/config/initial-frame-size-y))))
+            psimacs/config/frame-layout-slots
+            (list (list x1_0 y1_0 s1_x s1_y)
+                  (list x2_0 y2_0 s2_x s2_y)
+                  (list x3_0 y3_0 s3_x s3_y)
+                  (list x4_0 y4_0 s4_x s4_y)
+                  (list psimacs/config/initial-frame-pos-x
+                        psimacs/config/initial-frame-pos-y
+                        psimacs/config/initial-frame-size-x
+                        psimacs/config/initial-frame-size-y))))))
 
 ;; One of "layout", "main", "center" or "system"; switched by the
 ;; interactive commands below.
@@ -2643,27 +2612,15 @@ to it's documentation string.
   "Set the frame layout creation strategy to `layout'."
   (interactive)
   (psimacs/config/calculate_layout_positions)
-  (pcase psimacs/config/default-frame-placement-counter
-    (1 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-1-pos-x
-             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-1-pos-y
-             psimacs/config/default-frame-size-x psimacs/config/default-frame-1-size-x
-             psimacs/config/default-frame-size-y psimacs/config/default-frame-1-size-y))
-    (2 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-2-pos-x
-             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-2-pos-y
-             psimacs/config/default-frame-size-x psimacs/config/default-frame-2-size-x
-             psimacs/config/default-frame-size-y psimacs/config/default-frame-2-size-y))
-    (3 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-3-pos-x
-             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-3-pos-y
-             psimacs/config/default-frame-size-x psimacs/config/default-frame-3-size-x
-             psimacs/config/default-frame-size-y psimacs/config/default-frame-3-size-y))
-    (4 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-4-pos-x
-             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-4-pos-y
-             psimacs/config/default-frame-size-x psimacs/config/default-frame-4-size-x
-             psimacs/config/default-frame-size-y psimacs/config/default-frame-4-size-y))
-    (5 (setq psimacs/config/default-frame-pos-x  psimacs/config/default-frame-5-pos-x
-             psimacs/config/default-frame-pos-y  psimacs/config/default-frame-5-pos-y
-             psimacs/config/default-frame-size-x psimacs/config/default-frame-5-size-x
-             psimacs/config/default-frame-size-y psimacs/config/default-frame-5-size-y)))
+  (when-let* ((slot (and (<= 1 psimacs/config/default-frame-placement-counter
+                              psimacs/config/default-frame-placement-counter-max)
+                         (nth (1- psimacs/config/default-frame-placement-counter)
+                              psimacs/config/frame-layout-slots))))
+    (pcase-let ((`(,x ,y ,width ,height) slot))
+      (setq psimacs/config/default-frame-pos-x  x
+            psimacs/config/default-frame-pos-y  y
+            psimacs/config/default-frame-size-x width
+            psimacs/config/default-frame-size-y height)))
   (setq psimacs/config/default-frame-creation-strategy "layout")
   (message "Switched to frame layout creation strategy."))
 
@@ -2782,6 +2739,17 @@ The following boolean constants are defined for convenience.
 ;;
 (defconst psimacs/system/is-win32-p     (eq system-type 'windows-nt)  "Are we running on a Windows system?")
 (defconst psimacs/system/is-linux-p     (eq system-type 'gnu/linux)   "Are we running on a GNU/Linux system?")
+;; MSYS2 Emacs is a `windows-nt' build that lives below an MSYS2 environment
+;; directory; `MSYSTEM' is only set when launched from an MSYS2 shell, so the
+;; installation path is checked as well.
+(defconst psimacs/system/is-msys2-p
+  (and (eq system-type 'windows-nt)
+       (or (and (getenv "MSYSTEM") t)
+           (string-match-p
+            "/\\(?:ucrt64\\|mingw64\\|mingw32\\|clang64\\|clangarm64\\|usr\\)/bin/?\\'"
+            (expand-file-name invocation-directory)))
+       t)
+  "Are we running an MSYS2 Emacs (UCRT64, MINGW64, ...) on Windows?")
 (defconst psimacs/system/is-mac-p       (eq system-type 'darwin)      "Are we running on a Mac system?")
 (defconst psimacs/system/is-cygwin-p    (eq system-type 'cygwin)      "Are we running on a Cygwin system?")
 (defconst psimacs/system/is-mac-cocoa-p (featurep 'cocoa)             "Are we running with Cocoa on a Mac system?")
@@ -2814,9 +2782,6 @@ The following boolean constants are defined for convenience.
 ;;
 ;; Version checks
 ;;
-(defconst emacs/>=27p (>= emacs-major-version 27) "Emacs is 27 or above.")
-(defconst emacs/>=28p (>= emacs-major-version 28) "Emacs is 28 or above.")
-(defconst emacs/>=29p (>= emacs-major-version 29) "Emacs is 29 or above.")
 (defconst emacs/>=30p (>= emacs-major-version 30) "Emacs is 30 or above.")
 (defconst emacs/>=31p (>= emacs-major-version 31) "Emacs is 31 or above.")
 (defconst emacs/>=32p (>= emacs-major-version 32) "Emacs is 32 or above.")
@@ -3453,7 +3418,7 @@ your calendar.
 ;; Org-Persist caching directory.  The misspelled name is kept because other
 ;; modules refer to it.
 ;;
-(defconst psimacs/config/org-persisit-dir
+(defconst psimacs/config/org-persist-dir
   (psimacs/file-system/concat-directory psimacs/config/session-dir "org-persist")
   "The psimacs org mode persist directory.")
 
@@ -4424,6 +4389,10 @@ hardcoded default is taken.")
   (psimacs/config/runtime-exe "black")
   "The psimacs used python black runtime.")
 
+(defconst psimacs/config/ruff-runtime-exe
+  (psimacs/config/runtime-exe "ruff")
+  "The psimacs used python ruff runtime (linter, formatter and language server).")
+
 (defconst psimacs/config/yapf-runtime-exe
   (psimacs/config/runtime-exe "yapf")
   "The psimacs used python yapf runtime.")
@@ -5203,6 +5172,32 @@ original entries of PATH are kept as they are, in their original order."
                        path-separator))))
 
 (psimacs/config/setup-search-paths)
+;;
+;; MSYS2 toolchain check.  The tree-sitter runtime (`libtree-sitter-*.dll')
+;; and the C/C++ compilers that build the grammars live in the MSYS2
+;; environment `bin' directory, which `psimacs/config/setup-search-paths'
+;; puts on `exec-path' and PATH.  Warn once when something is still missing,
+;; e.g. because the MSYS2 environment is not installed or not the expected one.
+;;
+(defun psimacs/config/check-msys2-toolchain ()
+  "Warn about missing tree-sitter DLLs or compilers of the MSYS2 environment."
+  (when psimacs/system/is-msys2-p
+    (let ((missing ()))
+      (unless (and (file-directory-p psimacs/config/msys-env-runtime-dir)
+                   (directory-files psimacs/config/msys-env-runtime-dir nil
+                                    "\\`libtree-sitter.*\\.dll\\'" t 1))
+        (push (format "libtree-sitter DLL in %s" psimacs/config/msys-env-runtime-dir)
+              missing))
+      (unless (executable-find "gcc") (push "gcc" missing))
+      (unless (executable-find "g++") (push "g++" missing))
+      (when missing
+        (display-warning
+         'psimacs
+         (format "MSYS2 toolchain incomplete, missing: %s"
+                 (string-join (nreverse missing) ", "))
+         :warning)))))
+
+(add-hook 'after-init-hook #'psimacs/config/check-msys2-toolchain)
 
 ;;
 ;; Optionally print the search path to the message buffer for debugging.
@@ -18185,6 +18180,13 @@ See also:
     ("S-<f11>"    . dap-step-out))
   "Alist of key sequences and commands bound in `dap-mode-map'.")
 
+;; C/C++ debugging through the cpptools adapter.  It is loaded on the first
+;; debug command instead of together with lsp-mode, see the advice in the
+;; `dap-mode' block below.
+(defun psimacs/dap/load-cpptools (&rest _)
+  "Load the `dap-cpptools' debug adapter definitions."
+  (require 'dap-cpptools))
+
 ;; Debug adapter protocol support.
 (use-package dap-mode
   :after lsp-mode
@@ -18196,6 +18198,11 @@ See also:
 
   :config
   (dap-auto-configure-mode 1)
+
+  ;; Register the cpptools provider just before a debug session or template
+  ;; is started.
+  (advice-add 'dap-debug :before #'psimacs/dap/load-cpptools)
+  (advice-add 'dap-debug-edit-template :before #'psimacs/dap/load-cpptools)
 
   ;; Uncomment to open dap-hydra automatically when hitting a breakpoint:
   ;; (defun psimacs/dap/open-hydra (&rest _)
@@ -18304,7 +18311,11 @@ Following is a survey of the [[https://emacs-lsp.github.io/lsp-mode/][lsp-mode]]
   (lsp-auto-guess-root t)
   (lsp-enable-indentation t)
   (lsp-enable-imenu t)
-  (lsp-file-watch-threshold 15000)
+  ;; Ask before watching a project with more directories than this (the
+  ;; lsp-mode default is 1000).  Every watched directory costs a handle on
+  ;; Windows; 5000 is enough for normal projects once the directories below
+  ;; are ignored.
+  (lsp-file-watch-threshold 5000)
   (lsp-enable-symbol-highlighting t)
   (lsp-lens-enable t)
   (lsp-modeline-code-actions-enable t)
@@ -18331,7 +18342,8 @@ Following is a survey of the [[https://emacs-lsp.github.io/lsp-mode/][lsp-mode]]
      "--background-index"
      "--clang-tidy"
      "--completion-style=detailed"
-     "--fallback-style=Mozilla"
+     ;; Style used when the project has no .clang-format file.
+     "--fallback-style=LLVM"
      "--log=error"
      "--header-insertion=never"
      "--malloc-trim"
@@ -18345,8 +18357,21 @@ Following is a survey of the [[https://emacs-lsp.github.io/lsp-mode/][lsp-mode]]
   ;; Allow clangd arguments to be set as file-local variables.
   (put 'lsp-clients-clangd-args 'safe-local-variable #'consp)
 
-  ;; C/C++ debugging through the cpptools adapter.
-  (require 'dap-cpptools))
+  ;; Directories that are never watched: build output, virtual environments
+  ;; and caches contain many files that the language servers do not need to
+  ;; hear about.  Entries are regular expressions matched against the full
+  ;; directory name; add your own build directory names here.
+  (dolist (regexp '("[/\\\\]build[^/\\\\]*\\'"
+                    "[/\\\\]out\\'"
+                    "[/\\\\]\\.venv\\'"
+                    "[/\\\\]venv\\'"
+                    "[/\\\\]__pycache__\\'"
+                    "[/\\\\]\\.mypy_cache\\'"
+                    "[/\\\\]\\.ruff_cache\\'"
+                    "[/\\\\]\\.pytest_cache\\'"
+                    "[/\\\\]node_modules\\'"
+                    "[/\\\\]\\.cache\\'"))
+    (add-to-list 'lsp-file-watch-ignored-directories regexp)))
 
 ;; Consult interface for lsp-mode symbols.
 (use-package consult-lsp
@@ -18397,15 +18422,28 @@ CodeLens are links in your code:
   (lsp-ui-doc-max-width 120)
   (lsp-ui-doc-max-height 30)
   (lsp-ui-doc-use-childframe t)
-  (lsp-ui-doc-use-webkit t)
+  ;; Plain child frame instead of an embedded webkit widget (unreliable on
+  ;; MSYS2).
+  (lsp-ui-doc-use-webkit nil)
+
+  ;; --- Sideline: the text lsp-ui draws at the right of the current line. ---
+  ;; Set `lsp-ui-sideline-enable' to nil to switch it off completely.
   (lsp-ui-sideline-enable t)
   (lsp-ui-sideline-ignore-duplicate t)
-  (lsp-ui-sideline-show-symbol t)
-  (lsp-ui-sideline-show-hover t)
+  ;; Quiet defaults: only the code-action hint stays.  Hover documentation is
+  ;; available on demand (`C-c d' in `lsp-command-map', or the lsp hydra), and
+  ;; diagnostics are shown by flycheck-inline.  Set the next two to t to get
+  ;; the symbol name and its documentation beside the code again.
+  (lsp-ui-sideline-show-symbol nil)
+  (lsp-ui-sideline-show-hover nil)
   (lsp-ui-sideline-show-diagnostics nil)
   (lsp-ui-sideline-show-code-actions t)
   (lsp-ui-sideline-code-actions-prefix "😳")
-  ;; (lsp-ui-sideline-delay 0.5)
+  ;; Wait after the cursor stopped before updating the sideline (seconds);
+  ;; a larger value means less flicker while moving around.
+  (lsp-ui-sideline-delay 0.5)
+  ;; `line' updates once per line instead of on every cursor move (`point').
+  (lsp-ui-sideline-update-mode 'line)
   (lsp-ui-imenu-enable t)
   (lsp-ui-imenu-kind-position 'top)
   (lsp-ui-peek-enable t)
@@ -18663,6 +18701,8 @@ Configuration of the built-in python mode.
 |-------------+------------------------------------------+-------------------------------------------------------------|
 | =H-x C-c r=   | =M-x psimacs/python/remove-unused-imports= | Removes unused imports and unused variables with [[https://github.com/myint/autoflake][autoflake]]. |
 | =H-x C-c R=   | =M-x psimacs/python/blacken=               | Reformat buffer with tool [[https://github.com/psf/black][black]].                            |
+| =H-x C-c F=   | =M-x psimacs/python/ruff-format=           | Reformat buffer with tool [[https://docs.astral.sh/ruff/][ruff]].                             |
+| =H-x C-c U=   | =M-x psimacs/python/ruff-fix=              | Fix buffer with tool [[https://docs.astral.sh/ruff/][ruff]].                                  |
 | =H-x C-c Y=   | =M-x psimacs/python/yapfify=               | Reformat buffer with tool [[https://github.com/google/yapf][yapf]].                             |
 |-------------+------------------------------------------+-------------------------------------------------------------|
 
@@ -18682,6 +18722,7 @@ References:
 (defvar psimacs/config/ipython-runtime-exe)
 (defvar psimacs/config/autoflake-runtime-exe)
 (defvar psimacs/config/black-runtime-exe)
+(defvar psimacs/config/ruff-runtime-exe)
 (defvar psimacs/config/yapf-runtime-exe)
 (defvar psimacs/config/mypy-runtime-exe)
 (defvar psimacs/config/pylint-runtime-exe)
@@ -18720,6 +18761,19 @@ because the tool rewrites the file in place.  Warn if EXE is not found."
   (interactive)
   (psimacs/python/run-tool psimacs/config/black-runtime-exe
                            (format "-l %d" fill-column) t))
+
+;; Ruff: the formatter and the safe lint auto-fixes (unused imports, import
+;; sorting, ...).  Line length and rule selection come from the project's
+;; `pyproject.toml' / `ruff.toml'.
+(defun psimacs/python/ruff-format ()
+  "Reformat the current file with ruff."
+  (interactive)
+  (psimacs/python/run-tool psimacs/config/ruff-runtime-exe "format" t))
+
+(defun psimacs/python/ruff-fix ()
+  "Apply the safe ruff lint fixes to the current file."
+  (interactive)
+  (psimacs/python/run-tool psimacs/config/ruff-runtime-exe "check --fix" t))
 
 ;; Reformat in place with yapf (PEP 8 style).
 (defun psimacs/python/yapfify ()
@@ -18772,6 +18826,8 @@ because the tool rewrites the file in place.  Warn if EXE is not found."
               ;; Python buffers (kept as in the original configuration).
               ("H-x C-c r" . psimacs/python/remove-unused-imports)
               ("H-x C-c R" . psimacs/python/blacken)
+              ("H-x C-c F" . psimacs/python/ruff-format)
+              ("H-x C-c U" . psimacs/python/ruff-fix)
               ("H-x C-c Y" . psimacs/python/yapfify)
 
               ("H-x C-c m" . psimacs/python/mypy)
@@ -18893,8 +18949,21 @@ client leveraging the [[https://github.com/microsoft/pyright][Pyright language s
   (require 'lsp-pyright)
   (lsp-deferred))
 
+;; Ruff language server as an add-on next to basedpyright: basedpyright does
+;; the type checking, completion and navigation, ruff the lint diagnostics,
+;; quick fixes and import sorting (code actions).  lsp-mode loads `lsp-ruff'
+;; itself; this block only configures it.
+(use-package lsp-ruff
+  :straight nil
+  :after lsp-mode
+  :custom
+  (lsp-ruff-server-command (list psimacs/config/ruff-runtime-exe "server"))
+  (lsp-ruff-python-path psimacs/config/python-runtime-exe))
+
 (use-package lsp-pyright
   :custom
+  ;; Ruff sorts the imports; avoid a duplicate code action.
+  (lsp-pyright-disable-organize-imports t)
   (lsp-pyright-langserver-command "basedpyright")
   (lsp-pyright-python-executable-cmd psimacs/config/python-runtime-exe)
   :hook (python-base-mode . psimacs/lsp/setup-python))
@@ -20649,7 +20718,7 @@ Preamble of file =init-major-modes-org-mode.el=:
 
 ;; Compile-time declarations for constants defined in init-constants.el and
 ;; for functions of packages that are loaded lazily.
-(defvar psimacs/config/org-persisit-dir)
+(defvar psimacs/config/org-persist-dir)
 (defvar psimacs/config/org-id-file)
 (defvar psimacs/config/agenda-dir)
 (defvar psimacs/config/mermaid-runtime-cmd)
@@ -20914,7 +20983,7 @@ A small number of internal helper functions used in *Psimacs's* [[https://code.o
   ;;
   ;; Do not pollute the main user directory
   ;;
-  (setq org-persist-directory psimacs/config/org-persisit-dir)
+  (setq org-persist-directory psimacs/config/org-persist-dir)
 
   ;;
   ;; Counsel tag completion does not work properly.
@@ -21451,18 +21520,20 @@ Header Arguments:
 
 #+begin_src emacs-lisp :tangle config/init-major-modes-org-mode.el :var file-description="Major Modes - org-mode setup"
 ;;
-;; gptel support in ORG documents
+;; gptel support in ORG documents; set up as described in the ob-gptel README.
 ;;
 (use-package ob-gptel
   :straight (ob-gptel :host github :repo "jwiegley/ob-gptel")
-  :hook ((org-mode . ob-gptel-install-completions))
-  :defines ob-gptel-install-completions
-
   :config
-  ;; Optional, for better completion-at-point
-  (defun ob-gptel-install-completions ()
+  ;; Register `gptel' as a Babel language.
+  (add-to-list 'org-babel-load-languages '(gptel . t))
+
+  ;; Completion of header argument names and values in gptel blocks.
+  (defun ob-gptel-setup-completions ()
+    "Enable `ob-gptel-capf' completion in the current buffer."
     (add-hook 'completion-at-point-functions
-              'ob-gptel-capf nil t)))
+              'ob-gptel-capf nil t))
+  :hook (org-mode . ob-gptel-setup-completions))
 #+end_src
 
 **** Org babel language configuration
@@ -21844,7 +21915,7 @@ Once information is in the system, it may need to be moved around. Org provides 
   (defun psimacs/org/switch-capture-coding-diary-file ()
     "Switch current coding diary file."
     (interactive)
-    (let ( (choice (ido-completing-read "Diary: " psimacs/config/org-capture-coding-diary-files )) )
+    (let ( (choice (completing-read "Diary: " psimacs/config/org-capture-coding-diary-files nil t)) )
       ;;(message "choice = %s" choice)
       (customize-set-variable 'psimacs/config/org-capture-coding-diary-file choice)
 
@@ -21932,7 +22003,6 @@ Provide some support for the [[https://en.wikipedia.org/wiki/OpenDocument][OpenD
 ;;
 (use-package org
   :straight nil
-  :defines ( org-export-odt-convert-processes )
   :config
   (require 'ox-odt)
   (setq org-odt-preferred-output-format "docx")
@@ -21941,10 +22011,6 @@ Provide some support for the [[https://en.wikipedia.org/wiki/OpenDocument][OpenD
     (let ((cmd psimacs/config/libre-office-exe))
       (when (and psimacs/system/is-win32-p (file-exists-p cmd))
         (setq cmd (shell-quote-argument cmd))
-        ;; org v7
-        (setq org-export-odt-convert-processes `(("LibreOffice" ,(concat cmd " --headless --convert-to %f%x --outdir %d %i"))))
-
-        ;; org v8/v9
         (setq org-odt-convert-processes `(("LibreOffice" ,(concat cmd " --headless --convert-to %f%x --outdir %d %i")))))
       ))
 
@@ -23783,20 +23849,9 @@ Usually called in a hook function."
 #+end_src
 
 #+begin_src emacs-lisp :tangle config/init-major-modes-org-mode.el
-;;
-;; Configuration of emacs-jupyter
-;;
-(use-package emacs
-  :after jupyter
-  :config
-  ;; https://github.com/emacs-jupyter/jupyter/issues/613
-  (defun jupyter-get-client ()
-    "Return a monadic value that returns the client."
-    (jupyter-mlet* ((state  (jupyter-get-state))
-                    (client (jupyter-return (if (listp state) (car state) state))))
-                   (cl-check-type client jupyter-kernel-client)
-                   (jupyter-return client)))
-  )
+;; The former `jupyter-get-client' override for emacs-jupyter issue #613 was
+;; removed: the bug is fixed upstream (commit 77a983).  Update the package
+;; with `straight-pull-package' / `straight-pull-recipe-repositories'.
 #+end_src
 
 *** Org Export Backends and other late settings
@@ -24327,7 +24382,7 @@ Brains:
 (declare-function org-roam-capture- "org-roam-capture")
 (declare-function org-roam-dailies--capture "org-roam-dailies")
 (declare-function org-roam-db-autosync-mode "org-roam-db")
-(declare-function psimacs/python/run-script "init-advanced-python")
+(declare-function psimacs/python/run-script "init-utility-functions")
 (declare-function psimacs/config/init-agenda-files "init-major-modes-org-mode")
 (declare-function ivy-read "ivy")
 (declare-function org-capture-get "org-capture")
@@ -24335,16 +24390,50 @@ Brains:
 (declare-function org-time-stamp "org")
 (declare-function psimacs/org-roam/copy-todo-to-today "init-major-modes-org-roam")
 (declare-function psimacs/org-roam/copy-done-todo-to-today "init-major-modes-org-roam")
-(declare-function psimacs/internal/sleep "init-major-modes-org-roam")
 (declare-function org-roam--list-files "org-roam")
+(declare-function org-roam-list-files "org-roam")
+(declare-function org-roam-file-p "org-roam-utils")
+(declare-function time-stamp "time-stamp")
 (declare-function psimacs/file-system/concat-file "init-config-helper")
 (declare-function psimacs/file-system/concat-directory "init-config-helper")
+
+(defcustom psimacs/org-roam/throttle-db-queries t
+  "Non-nil means sleep one millisecond before every `org-roam-db-query'.
+This is an old workaround kept for compatibility; set it to nil to drop the
+extra latency if the database never reports lock errors."
+  :type 'boolean
+  :group 'org-roam)
+
+(defun psimacs/internal/sleep (_ &rest __)
+  "Sleep one millisecond; used as :before advice, arguments are ignored."
+  (when psimacs/org-roam/throttle-db-queries
+    (sleep-for 0.001)))
+
+(defun psimacs/org-roam/time-stamp ()
+  "Update the `#+lastmod:' time stamp, but only in org-roam files."
+  (when (and (derived-mode-p 'org-mode)
+             buffer-file-name
+             (featurep 'org-roam)
+             (org-roam-file-p))
+    (time-stamp)))
+
+(defun psimacs/org-roam/update-id-extra-files ()
+  "Let `org-id' know all org-roam files.
+Runs from an idle timer because listing the files is slow for big notes
+directories."
+  (cond
+   ((fboundp 'org-roam-list-files)
+    (setopt org-id-extra-files (org-roam-list-files)))
+   ((fboundp 'org-roam--list-files)
+    (setopt org-id-extra-files (org-roam--list-files org-roam-directory)))))
 
 ;;
 ;; Allows for effortless non-hierarchical note-taking.
 ;;
+;; Loaded one second after startup instead of `:demand t': the package is
+;; heavy, yet the database autosync must be active soon after startup.
 (use-package org-roam
-  :demand t
+  :defer 1
   :commands (
              org-roam-node-file
              org-roam-node-list
@@ -24354,7 +24443,6 @@ Brains:
              psimacs/org-roam/list-notes-by-tag
              psimacs/org-roam/project-finalize-hook
              psimacs/org-roam/copy-todo-to-today
-             psimacs/python/run-script
              )
   :defines (
             org-state
@@ -24362,14 +24450,9 @@ Brains:
             org-roam-dailies-capture-templates
             )
   :hook
-  (before-save . time-stamp)
+  (before-save . psimacs/org-roam/time-stamp)
   ;    (after-init . org-roam-db-autosync-mode)
   :config
-  ;; Throttle database queries slightly (original workaround; kept).
-  (defun psimacs/internal/sleep (_ &rest __)
-    "Sleep one millisecond; used as :before advice, arguments are ignored."
-    (sleep-for 0.001))
-
   (advice-add 'org-roam-db-query :before #'psimacs/internal/sleep)
 
   (setopt org-roam-db-location psimacs/config/roam-db-file)
@@ -24380,8 +24463,7 @@ Brains:
   (setopt org-id-link-to-org-use-id t)
   ;; Removed: `org-roam-completion-system' no longer exists in org-roam v2.
 
-  ;; Let `org-id' know all roam files (uses org-roam's internal lister).
-  (setopt org-id-extra-files (org-roam--list-files org-roam-directory))
+  (run-with-idle-timer 10 nil #'psimacs/org-roam/update-id-extra-files)
 
   (cl-defmethod org-roam-node-type ((node org-roam-node))
     "Return the TYPE of NODE."
@@ -24953,7 +25035,9 @@ servers, and for websocket servers to accept connections from websocket clients.
 (use-package org-roam-ui
   ;:straight (:host github :repo "org-roam/org-roam-ui" :branch "main" :files ("*.el" "out"))
   :after org-roam
-  :hook (after-init . org-roam-ui-mode)
+  :commands org-roam-ui-mode
+  ;; The web server is no longer started at every launch; toggle it with
+  ;; `C-c n g u'.
   :config
   (setopt org-roam-ui-sync-theme t
           org-roam-ui-follow t
@@ -25141,17 +25225,18 @@ Keybinding for the *org note buffer* in =org-noter-mode=:
 ;;
 ;; Edit and view Djvu files via djvused
 ;;
-(use-package djvu)
+(use-package djvu
+  :defer t
+  :mode ("\\.djvu\\'" . djvu-init-mode))
 
 ;;
 ;; Major mode for reading EPUBs in Emacs
 ;;
+;; The default (MELPA) recipe tracks the upstream repository, so the former
+;; custom GitHub recipe is dropped.
 (use-package nov
-  :straight
-  (:repo "emacs-pe/nov.el"
-         :host github
-         :type git
-         :files ("*.el"))
+  :defer t
+  :mode ("\\.epub\\'" . nov-mode)
   )
 
 ;;
@@ -25164,7 +25249,8 @@ Keybinding for the *org note buffer* in =org-noter-mode=:
          :type git
          :files ("*.el" "modules/*.el"))
   :config
-  ;; Needs org-roam, which is loaded earlier by init-major-modes-org-roam.
+  ;; org-roam is loaded lazily (idle timer); make sure it is there now.
+  (require 'org-roam)
   (org-noter-enable-org-roam-integration)
 
   (setopt org-noter-arrow-background-color "cyan"
@@ -25467,13 +25553,17 @@ Preamble to file =init-advanced-shell.el=:
 (defvar psimacs/config/powershell-runtime-exe)
 (defvar psimacs/config/ghostel-shell-bash)
 (defvar psimacs/config/ghostel-shell-powershell)
-(defvar psimacs/config/ghostel-shell-system)
+
+;; Set from `ghostel-shell' once Ghostel is loaded (see its `:config').
+(defvar psimacs/config/ghostel-shell-system nil
+  "Ghostel's own default shell, remembered before it is overridden.")
 
 ;; Windows command interpreter for ghostel; defined here since init-constants
 ;; only provides the bash and PowerShell commands.
 (defconst psimacs/config/ghostel-shell-cmd "cmd.exe"
   "The cmd.exe executable used by ghostel.")
-(defvar psimacs/config/ghostel-shell-default)
+(defvar psimacs/config/ghostel-shell-default nil
+  "Shell that Ghostel starts by default; set in Ghostel's `:config'.")
 
 ;; Dynamically bound by the launchers below; `shell' reads them.
 (defvar explicit-shell-file-name)
@@ -25500,13 +25590,6 @@ Preamble to file =init-advanced-shell.el=:
 (declare-function psimacs/config/eat-windows-wslenv "init-advanced-shell")
 (defvar psimacs/system/is-linux-p)
 (defvar psimacs/system/is-win32-p)
-
-;; Disabled; PATH handling is not done here.
-(use-package exec-path-from-shell
-  :config
-  ;(exec-path-from-shell-initialize)
-  ;(exec-path-from-shell-copy-env "PATH")
-  )
 #+end_src
 
 ** EShell
@@ -25530,6 +25613,7 @@ Some eshell configurations.
 ;; Built-in eshell settings.
 (use-package eshell
   :straight nil
+  :defer t
   :custom
   (eshell-directory-name psimacs/config/eshell-cache-dir)
   (eshell-rc-script (expand-file-name "eshell/profile" user-emacs-directory))
@@ -25663,6 +25747,7 @@ References:
 ;; EAT - Emulate A Terminal
 ;;
 (use-package eat
+  :defer t
   :straight (eat :host codeberg :repo "akib/emacs-eat"
                  :files (
                          "*.el" ("term" "term/*.el") "*.texi"
@@ -25718,13 +25803,15 @@ Does nothing if the `eat-windows' feature is not part of the installed Eat."
                    #'psimacs/config/eat-windows-wslenv)))
 
   (psimacs/config/eat-windows-init)
-
-  :hook
-  (
-   (eshell-load . eat-eshell-mode)
-   (eshell-load . eat-eshell-visual-command-mode)
-   )
   )
+
+;; Enable Eat's eshell integration.  `eshell-load-hook' would never fire when
+;; eshell is already loaded, and the Eat modes are not autoloaded, hence this
+;; form sits after the Eat declaration, which makes Eat available first.
+(with-eval-after-load 'eshell
+  (require 'eat)
+  (eat-eshell-mode 1)
+  (eat-eshell-visual-command-mode 1))
 #+end_src
 
 ** Ghostel Shell
@@ -25754,9 +25841,73 @@ References:
 ;;
 ;; Ghostel terminal
 ;;
+;; Launchers live at top level so they are available through `M-x' before
+;; Ghostel is loaded.  Each requires `ghostel' first: binding `ghostel-shell'
+;; before its `defcustom' has run would otherwise leave it void afterwards, and
+;; `psimacs/config/ghostel-shell-system' is only known once Ghostel is loaded.
+;; The buffer name selects the terminal slot: give every shell its own
+;; buffer, so starting PowerShell/cmd does not just switch to the bash
+;; terminal.  Bash keeps the default name shared with `H-x H-m'.
+
+(defun psimacs/shell/ghostel-system (arg)
+  "Launch a ghostel terminal instance running the system shell.
+
+With prefix argument ARG a new terminal is opened."
+  (interactive "P")
+  (require 'ghostel)
+  (let ((ghostel-shell psimacs/config/ghostel-shell-system)
+        (ghostel-buffer-name "*ghostel-system*"))
+    (ghostel arg)))
+
+(defun psimacs/shell/ghostel-bash (arg)
+  "Launch a ghostel terminal instance running MSYS2 Bash.
+
+With prefix argument ARG a new terminal is opened."
+  (interactive "P")
+  (require 'ghostel)
+  (let ((ghostel-shell psimacs/config/ghostel-shell-bash))
+    (ghostel arg)))
+
+(defun psimacs/shell/ghostel-powershell (arg)
+  "Launch a ghostel terminal instance running Powershell.
+
+With prefix argument ARG a new terminal is opened."
+  (interactive "P")
+  (require 'ghostel)
+  (let ((ghostel-shell psimacs/config/ghostel-shell-powershell)
+        (ghostel-buffer-name "*ghostel-powershell*"))
+    (ghostel arg)))
+
+(defun psimacs/shell/ghostel-cmd (arg)
+  "Launch a ghostel terminal instance running the Windows cmd.exe.
+
+With prefix argument ARG a new terminal is opened."
+  (interactive "P")
+  (require 'ghostel)
+  (let ((ghostel-shell psimacs/config/ghostel-shell-cmd)
+        (ghostel-buffer-name "*ghostel-cmd*"))
+    (ghostel arg)))
+
+(defun psimacs/shell/ghostel-send-C-k-and-kill ()
+  "Send `C-k' to ghostel.
+Like normal Emacs `C-k', kill to end of line and put the text in the kill ring."
+  (interactive)
+  (kill-ring-save (point) (line-end-position))
+  (ghostel-send-key "k" "ctrl"))
+
+(defun psimacs/shell/ghostel-send-C-p ()
+  "Send `C-p' to ghostel, i.e. go up in the shell history."
+  (interactive)
+  (ghostel-send-key "p" "ctrl"))
+
+(defun psimacs/shell/ghostel-send-C-n ()
+  "Send `C-n' to ghostel, i.e. go down in the shell history."
+  (interactive)
+  (ghostel-send-key "n" "ctrl"))
+
+;; Loaded on first use (`H-x H-m', project map entries or a launcher above).
 (use-package ghostel
   :straight (ghostel :host github :repo "dakra/ghostel")
-  :demand t
   :commands (ghostel ghostel-project ghostel-project-list-buffers ghostel-send-key)
   :config
   ;; Remember the system default shell before overriding it.
@@ -25767,77 +25918,6 @@ References:
   ;(setq psimacs/config/ghostel-shell-default psimacs/config/ghostel-shell-powershell)
 
   (setopt ghostel-shell psimacs/config/ghostel-shell-default)
-
-  ;; The buffer name selects the terminal slot: give every shell its own
-  ;; buffer, so starting PowerShell/cmd does not just switch to the bash
-  ;; terminal.  Bash keeps the default name shared with `H-x H-m'.
-
-  (defun psimacs/shell/ghostel-system (arg)
-    "Launch a ghostel terminal instance running the system shell.
-
-With prefix argument ARG a new terminal is opened."
-    (interactive "P")
-    (let ((ghostel-shell psimacs/config/ghostel-shell-system)
-          (ghostel-buffer-name "*ghostel-system*"))
-      (ghostel arg)
-      )
-    )
-
-  (defun psimacs/shell/ghostel-bash (arg)
-    "Launch a ghostel terminal instance running MSYS2 Bash.
-
-With prefix argument ARG a new terminal is opened."
-    (interactive "P")
-    (let (
-          (ghostel-shell psimacs/config/ghostel-shell-bash)
-          ;;(default-directory (expand-file-name "~"))
-          )
-      (ghostel arg)
-      )
-    )
-
-  (defun psimacs/shell/ghostel-powershell (arg)
-    "Launch a ghostel terminal instance running Powershell.
-
-With prefix argument ARG a new terminal is opened."
-    (interactive "P")
-    (let ((ghostel-shell psimacs/config/ghostel-shell-powershell)
-          (ghostel-buffer-name "*ghostel-powershell*"))
-      (ghostel arg)
-      )
-    )
-
-  (defun psimacs/shell/ghostel-cmd (arg)
-    "Launch a ghostel terminal instance running the Windows cmd.exe.
-
-With prefix argument ARG a new terminal is opened."
-    (interactive "P")
-    (let ((ghostel-shell psimacs/config/ghostel-shell-cmd)
-          (ghostel-buffer-name "*ghostel-cmd*"))
-      (ghostel arg)
-      )
-    )
-
-  (defun psimacs/shell/ghostel-send-C-k-and-kill ()
-    "Send `C-k' to ghostel.
-Like normal Emacs `C-k', kill to end of line and put the text in the kill ring."
-    (interactive)
-    (kill-ring-save (point) (line-end-position))
-    (ghostel-send-key "k" "ctrl")
-    )
-
-  (defun psimacs/shell/ghostel-send-C-p ()
-    "Send `C-p' to ghostel, i.e. go up in the shell history."
-    (interactive)
-    (ghostel-send-key "p" "ctrl")
-    )
-
-  (defun psimacs/shell/ghostel-send-C-n ()
-    "Send `C-n' to ghostel, i.e. go down in the shell history."
-    (interactive)
-    (ghostel-send-key "n" "ctrl")
-    )
-
   :bind (
          ("H-x H-m" . ghostel)
 
@@ -26987,19 +27067,48 @@ References:
 ;;
 ;; C++ support
 ;;
-(defvar c++-default-header-ext "hpp"
-  "Default extension for C++ header files.")
-(defvar c++-default-source-ext "cpp"
-  "Default extension for C++ source files.")
-(defvar c++-header-ext-regexp "\\.\\(hxx\\|hpp\\|h\\|hh\\|H\\)\\'"
-  "Regexp matching the names of C++ header files.")
-(defvar c++-source-ext-regexp "\\.\\(cxx\\|cpp\\|c\\|cc\\|C\\|c\\+\\+\\)\\'"
-  "Regexp matching the names of C++ source files.")
+;; Keep the old unprefixed names working for dir-locals and snippets; the\r\n;; aliases must precede the defcustom' forms so saved values carry over.
+(define-obsolete-variable-alias 'c++-default-header-ext
+  'psimacs/c++/default-header-ext "psimacs")
+(define-obsolete-variable-alias 'c++-default-source-ext
+  'psimacs/c++/default-source-ext "psimacs")
+(define-obsolete-variable-alias 'c++-header-ext-regexp
+  'psimacs/c++/header-ext-regexp "psimacs")
+(define-obsolete-variable-alias 'c++-source-ext-regexp
+  'psimacs/c++/source-ext-regexp "psimacs")
+(define-obsolete-variable-alias 'c++-source-extension-list
+  'psimacs/c++/source-extension-list "psimacs")
+(define-obsolete-variable-alias 'c++-header-extension-list
+  'psimacs/c++/header-extension-list "psimacs")
+(defgroup psimacs/c++ nil
+  "C++ source and header file handling."
+  :group 'tools
+  :prefix "psimacs/c++/")
 
-(defvar c++-source-extension-list '("c" "cc" "C" "cpp" "cxx" "c++")
-  "Extensions tried when looking for the source file of a header.")
-(defvar c++-header-extension-list '("h" "hh" "H" "hpp" "hxx")
-  "Extensions tried when looking for the header file of a source.")
+(defcustom psimacs/c++/default-header-ext "hpp"
+  "Default extension for C++ header files."
+  :type 'string)
+
+(defcustom psimacs/c++/default-source-ext "cpp"
+  "Default extension for C++ source files."
+  :type 'string)
+
+(defcustom psimacs/c++/header-ext-regexp "\\.\\(hxx\\|hpp\\|h\\|hh\\|H\\)\\'"
+  "Regexp matching the names of C++ header files."
+  :type 'regexp)
+
+(defcustom psimacs/c++/source-ext-regexp
+  "\\.\\(cxx\\|cpp\\|c\\|cc\\|C\\|c\\+\\+\\)\\'"
+  "Regexp matching the names of C++ source files."
+  :type 'regexp)
+
+(defcustom psimacs/c++/source-extension-list '("c" "cc" "C" "cpp" "cxx" "c++")
+  "Extensions tried when looking for the source file of a header."
+  :type '(repeat string))
+
+(defcustom psimacs/c++/header-extension-list '("h" "hh" "H" "hpp" "hxx")
+  "Extensions tried when looking for the header file of a source."
+  :type '(repeat string))
 
 (defun psimacs/internal/c++-counterpart (name regexp extensions)
   "Return the existing file whose base name is NAME's, from EXTENSIONS.
@@ -27018,9 +27127,9 @@ Header and source files are expected to reside at the same place."
   (interactive)
   (let* ((name (file-name-nondirectory (buffer-file-name)))
          (file (or (psimacs/internal/c++-counterpart
-                    name c++-header-ext-regexp c++-source-extension-list)
+                    name psimacs/c++/header-ext-regexp psimacs/c++/source-extension-list)
                    (psimacs/internal/c++-counterpart
-                    name c++-source-ext-regexp c++-header-extension-list))))
+                    name psimacs/c++/source-ext-regexp psimacs/c++/header-extension-list))))
     (if file
         (find-file file)
       (message "No matching source/header file found for %s" name))
@@ -27150,6 +27259,7 @@ variables `psimacs/config/sphinx/builder' and
   "Run the sphinx-build tool for the current org buffer."
   (interactive)
   (when (derived-mode-p 'org-mode)
+    (require 'ox-rst)
     (org-rst-export-to-rst)
     (psimacs/sphinx/build (concat (file-name-sans-extension (buffer-file-name)) ".rst"))
     )
