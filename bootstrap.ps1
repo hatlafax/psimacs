@@ -1243,6 +1243,7 @@ if (-not $no_packages )
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-zoxide"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-difftastic"
     & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-difftastic-docs"
+    & $bash_exe --login -c "pacman --sync --noconfirm --needed ${package_prefix}-ruff"
 
     #
     # Node.js and mermaid diagramm support
