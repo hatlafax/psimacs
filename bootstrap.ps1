@@ -73,7 +73,7 @@ param (
     [string]$python_version,
     [string]$java_version        = "21.35",
     [string]$sumatrapdf_version,
-    [string]$psimacsbranch       = "master",
+    [string]$psimacsbranch       = "main",
     [string]$username            = "YOUR NAME",
     [string]$useremail           = "YOUR EMAIL",
     [string]$calendarlatitude    = "0.0",
@@ -252,7 +252,7 @@ if ($help -or $h)
         echo "                            - $model"
     }
     echo "    Psimacs"
-    echo "      -psimacsbranch      : The specific branch, tag or commit to clone. Currently this defaults to the 'master'"
+    echo "      -psimacsbranch      : The specific branch, tag or commit to clone. Currently this defaults to the 'main'"
     echo "                            branch of Psimacs, which is compatible with Emacs 30.2."
     echo "      -no_privatefile     : Do not create the 'private' directectory with an 'init-private.el' file."
     echo "      -no_psimacsdocu     : Do not create desktop shortcuts to the HTML documentation files."
